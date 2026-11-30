@@ -1,0 +1,18 @@
+info:
+  name: Обновление access токена
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{base_url}}/auth/access"
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiIwMjc5Yzc4ZS1iMzAwLTQ1YzgtYmQ1Zi1lODgwY2QwNTIyYzYiLCJ0b2tlblZlcnNpb24iOjgsImV4cCI6MTc5NjM1ODM0NiwiaWF0IjoxNzk1NzUzNTQ2fQ.rGZF8nN0F5xM6DiNzL6eBPEAyZ2Jk9-n7RdFYxYwSZk
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

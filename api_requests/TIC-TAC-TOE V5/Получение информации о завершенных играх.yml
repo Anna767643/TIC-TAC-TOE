@@ -1,0 +1,22 @@
+info:
+  name: Получение информации о завершенных играх
+  type: http
+  seq: 7
+
+http:
+  method: GET
+  url: "{{base_url}}/games?gameState=finished"
+  params:
+    - name: gameState
+      value: finished
+      type: query
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiJjZGQ3NDk3ZC0wMDRlLTQ1NjMtOGE2My00MDg2NGM5NDVmMDUiLCJ0b2tlblZlcnNpb24iOjUsImV4cCI6MTc5NTcxMjkxNywiaWF0IjoxNzk1NzEyMDE3fQ.EYZnCeqQePe9zZyNd_pGhvOa3MjOxPQsFfynYvkDo7I
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

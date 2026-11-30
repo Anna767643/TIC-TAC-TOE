@@ -4,25 +4,13 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"src/internal/config"
 	"src/internal/datasource"
 	"src/internal/web"
 	"time"
 
 	"go.uber.org/fx"
 )
-
-// Config - параметры сервера из переменных окружения (HTTP_ADDR, по умолчанию ":8080").
-type Config struct {
-	Addr  string
-	DBDSN string
-}
-
-// newConfig - задает порт
-func newConfig() *Config {
-	return &Config{Addr: "localhost:8081",
-		DBDSN: "postgres://postgres:12345@localhost:5432/tic_tac_toe"}
-
-}
 
 // newMux - создает новый мультиплексор и регистрирует маршруты
 func newMux(handlerGame *web.GameHandler, handlerUser *web.UserHandler, auth *web.UserAuthenticator) *http.ServeMux {
@@ -32,7 +20,7 @@ func newMux(handlerGame *web.GameHandler, handlerUser *web.UserHandler, auth *we
 }
 
 // newServer - задает данные сервера
-func newServer(cfg *Config, mux *http.ServeMux) *http.Server {
+func newServer(cfg *config.Config, mux *http.ServeMux) *http.Server {
 	return &http.Server{
 		Addr:         cfg.Addr,
 		Handler:      mux,

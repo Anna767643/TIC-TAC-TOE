@@ -2,82 +2,167 @@ package web
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"src/internal/auth"
 	"src/internal/domain"
 	"testing"
 
-	uuid "github.com/google/uuid"
+	"github.com/google/uuid"
 )
+
+type mockJwtProvider struct {
+	GenerateAccessTokenFunc  func(user *domain.User) (string, error)
+	GenerateRefreshTokenFunc func(user *domain.User) (string, error)
+	ValidateAccessTokenFunc  func(tokenString string) (uuid.UUID, error)
+	ValidateRefreshTokenFunc func(tokenString string) (*auth.Claims, error)
+	GetUserIDFromTokenFunc   func(tokenString string) (uuid.UUID, error)
+}
+
+func (m *mockJwtProvider) GenerateAccessToken(user *domain.User) (string, error) {
+	if m.GenerateAccessTokenFunc != nil {
+		return m.GenerateAccessTokenFunc(user)
+	}
+	return "", nil
+}
+
+func (m *mockJwtProvider) GenerateRefreshToken(user *domain.User) (string, error) {
+	if m.GenerateRefreshTokenFunc != nil {
+		return m.GenerateRefreshTokenFunc(user)
+	}
+	return "", nil
+}
+
+func (m *mockJwtProvider) ValidateAccessToken(tokenString string) (uuid.UUID, error) {
+	if m.ValidateAccessTokenFunc != nil {
+		return m.ValidateAccessTokenFunc(tokenString)
+	}
+	return uuid.Nil, nil
+}
+
+func (m *mockJwtProvider) ValidateRefreshToken(tokenString string) (*auth.Claims, error) {
+	if m.ValidateRefreshTokenFunc != nil {
+		return m.ValidateRefreshTokenFunc(tokenString)
+	}
+	return nil, nil
+}
+
+func (m *mockJwtProvider) GetUserIDFromToken(tokenString string) (uuid.UUID, error) {
+	if m.GetUserIDFromTokenFunc != nil {
+		return m.GetUserIDFromTokenFunc(tokenString)
+	}
+	return uuid.Nil, nil
+}
 
 func TestUserAuthenticator_Validate(t *testing.T) {
 	testUUID := uuid.New()
 
 	testCases := []struct {
 		name         string
-		setupMock    func(*mockUserService)
-		username     string
-		password     string
+		setupMock    func(*mockJwtProvider)
+		authHeader   string
 		expectedCode int
 		expectedBody string
 		checkContext bool
 	}{
 		{
-			name: "OK - успешная авторизация",
-			setupMock: func(m *mockUserService) {
-				m.LogInFunc = func(ctx context.Context, req domain.SignUpRequest) (uuid.UUID, error) {
-					if req.Login != "testuser" || req.Password != "testpass" {
-						t.Errorf("unexpected login/password in request: got %s/%s", req.Login, req.Password)
-					}
+			name: "OK",
+			setupMock: func(m *mockJwtProvider) {
+				m.ValidateAccessTokenFunc = func(tokenString string) (uuid.UUID, error) {
 					return testUUID, nil
 				}
 			},
-			username:     "testuser",
-			password:     "testpass",
+			authHeader:   "Bearer valid_token",
 			expectedCode: http.StatusOK,
 			expectedBody: "success",
 			checkContext: true,
 		},
 		{
-			name: "Bad Request - отсутствие заголовка авторизации",
-			setupMock: func(m *mockUserService) {
-				m.LogInFunc = func(ctx context.Context, req domain.SignUpRequest) (uuid.UUID, error) {
-					t.Error("LogInFunc should not be called without Basic Auth")
+			name: "Bad Request - no header",
+			setupMock: func(m *mockJwtProvider) {
+				m.ValidateAccessTokenFunc = func(tokenString string) (uuid.UUID, error) {
+					t.Error("ValidateAccessTokenFunc should not be called")
 					return uuid.Nil, nil
 				}
 			},
-			username:     "",
-			password:     "",
-			expectedCode: http.StatusBadRequest,
-			expectedBody: `{"error":"Need authorization"}`,
+			authHeader:   "",
+			expectedCode: http.StatusUnauthorized,
+			expectedBody: "Need bearer token",
 			checkContext: false,
 		},
 		{
-			name: "Unauthorized - неверный логин или пароль",
-			setupMock: func(m *mockUserService) {
-				m.LogInFunc = func(ctx context.Context, req domain.SignUpRequest) (uuid.UUID, error) {
-					return uuid.Nil, domain.ErrLoginOrPasswordIncorrect
+			name: "Bad Request - no space",
+			setupMock: func(m *mockJwtProvider) {
+				m.ValidateAccessTokenFunc = func(tokenString string) (uuid.UUID, error) {
+					t.Error("ValidateAccessTokenFunc should not be called")
+					return uuid.Nil, nil
 				}
 			},
-			username:     "wronguser",
-			password:     "wrongpass",
+			authHeader:   "Bearer",
 			expectedCode: http.StatusUnauthorized,
-			expectedBody: `{"error":"`,
+			expectedBody: "Need bearer token",
 			checkContext: false,
 		},
 		{
-			name: "Internal Server Error - ошибка сервиса",
-			setupMock: func(m *mockUserService) {
-				m.LogInFunc = func(ctx context.Context, req domain.SignUpRequest) (uuid.UUID, error) {
+			name: "Bad Request - basic auth",
+			setupMock: func(m *mockJwtProvider) {
+				m.ValidateAccessTokenFunc = func(tokenString string) (uuid.UUID, error) {
+					t.Error("ValidateAccessTokenFunc should not be called")
+					return uuid.Nil, nil
+				}
+			},
+			authHeader:   "Basic some_token",
+			expectedCode: http.StatusUnauthorized,
+			expectedBody: "Need bearer token",
+			checkContext: false,
+		},
+		{
+			name: "Unauthorized - invalid token",
+			setupMock: func(m *mockJwtProvider) {
+				m.ValidateAccessTokenFunc = func(tokenString string) (uuid.UUID, error) {
+					return uuid.Nil, auth.ErrInvalidToken
+				}
+			},
+			authHeader:   "Bearer invalid_token",
+			expectedCode: http.StatusUnauthorized,
+			expectedBody: auth.ErrInvalidToken.Error(),
+			checkContext: false,
+		},
+		{
+			name: "Unauthorized - expired token",
+			setupMock: func(m *mockJwtProvider) {
+				m.ValidateAccessTokenFunc = func(tokenString string) (uuid.UUID, error) {
+					return uuid.Nil, auth.ErrTokenExpired
+				}
+			},
+			authHeader:   "Bearer expired_token",
+			expectedCode: http.StatusUnauthorized,
+			expectedBody: auth.ErrTokenExpired.Error(),
+			checkContext: false,
+		},
+		{
+			name: "Unauthorized - unexpected signing method",
+			setupMock: func(m *mockJwtProvider) {
+				m.ValidateAccessTokenFunc = func(tokenString string) (uuid.UUID, error) {
+					return uuid.Nil, auth.ErrUnexpectedSigningMethod
+				}
+			},
+			authHeader:   "Bearer wrong_sign_token",
+			expectedCode: http.StatusUnauthorized,
+			expectedBody: auth.ErrUnexpectedSigningMethod.Error(),
+			checkContext: false,
+		},
+		{
+			name: "Internal Server Error",
+			setupMock: func(m *mockJwtProvider) {
+				m.ValidateAccessTokenFunc = func(tokenString string) (uuid.UUID, error) {
 					return uuid.Nil, errors.New("database connection failed")
 				}
 			},
-			username:     "testuser",
-			password:     "testpass",
+			authHeader:   "Bearer error_token",
 			expectedCode: http.StatusInternalServerError,
-			expectedBody: `{"error":"database connection failed"}`,
+			expectedBody: ErrInternalServerError.Error(),
 			checkContext: false,
 		},
 	}
@@ -86,10 +171,10 @@ func TestUserAuthenticator_Validate(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			mockUS := &mockUserService{}
-			tc.setupMock(mockUS)
+			mockJP := &mockJwtProvider{}
+			tc.setupMock(mockJP)
 
-			auth := NewUserAuthenticator(mockUS)
+			authenticator := NewUserAuthenticator(mockJP)
 
 			nextCalled := false
 
@@ -115,14 +200,16 @@ func TestUserAuthenticator_Validate(t *testing.T) {
 				}
 
 				w.WriteHeader(http.StatusOK)
-				w.Write([]byte("success"))
+				if _, err := w.Write([]byte("success")); err != nil {
+					t.Fatalf("failed to write response: %v", err)
+				}
 			}
 
-			handler := auth.Validate(nextHandler)
+			handler := authenticator.Validate(nextHandler)
 
 			req := httptest.NewRequest(http.MethodGet, "/protected-resource", nil)
-			if tc.username != "" {
-				req.SetBasicAuth(tc.username, tc.password)
+			if tc.authHeader != "" {
+				req.Header.Set("Authorization", tc.authHeader)
 			}
 
 			rec := httptest.NewRecorder()

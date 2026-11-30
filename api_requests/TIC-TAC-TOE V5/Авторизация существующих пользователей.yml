@@ -5,10 +5,10 @@ info:
 
 http:
   method: POST
-  url: "{{base_url}}/sessions"
+  url: "{{base_url}}/auth"
   auth:
     type: basic
-    username: anna
+    username: nina
     password: "12345"
 
 settings:

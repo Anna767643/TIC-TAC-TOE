@@ -1,5 +1,6 @@
 APP_DIR = cmd/app/
-PACKAGES := ./internal/...
+PACKAGES := ./internal/auth ./internal/di ./internal/datasource ./internal/domain ./internal/web
+
 run: 
 	go run $(APP_DIR)main.go 
 

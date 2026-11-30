@@ -65,6 +65,16 @@ type GameService interface {
 		ErrDoesntHaveSuchUser - в этой игре нет такого пользователя
 	*/
 	GetGame(ctx context.Context, uuidGame uuid.UUID, uuidUser uuid.UUID) (Game, error)
+
+	/*
+		GetHistory - получает список завершенных игр по UUID игрока
+		Возвращает список игр
+		Ошибки:
+		ErrContextCanceled
+		"repository: select games for user %s: %w"
+		"repository: scan games for user %s: %w"
+	*/
+	GetHistory(ctx context.Context, uuidUser uuid.UUID) ([]Game, error)
 }
 
 type UserService interface {
@@ -89,7 +99,7 @@ type UserService interface {
 		ErrLoginOrPasswordIncorrect
 		"repository: select user with %s: %w"
 	*/
-	LogIn(ctx context.Context, signUpRequest SignUpRequest) (uuid.UUID, error)
+	LogIn(ctx context.Context, signUpRequest SignUpRequest) (User, error)
 
 	/*
 		GetUserInfo - получение информации о пользователе по UUID пользователя
@@ -100,4 +110,21 @@ type UserService interface {
 		"repository: select user with %s: %w"
 	*/
 	GetUserInfo(ctx context.Context, uuidUser uuid.UUID) (User, error)
+
+	/*
+		UpdateVersion - обновляет версию токена и возвращает значение токена
+		Ошибки:
+		ErrContextCanceled
+		ErrUserNotFound
+		"repository: update version in user %s: %w"
+	*/
+	UpdateVersion(ctx context.Context, uuidUser uuid.UUID) (int, error)
+
+	/*
+		GetLeaders - получение соотношение количества выигранных игр к поражениям и ничьим для каждого пользователя
+		Ошибки:
+		ErrContextCanceled
+		"repository: select leaders %s: %w"
+	*/
+	GetLeaders(ctx context.Context, n int) ([]Leader, error)
 }

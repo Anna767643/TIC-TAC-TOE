@@ -3,7 +3,7 @@
 Реализована классическая игра крестики-нолики, в которую можно играть одному или в компании друга, увы, пока только на localhost :D 
 
 Ниже опишу контракт по API, для удобства взаимодействия с сервисом. 
-Примеры запросов находятся в api_requests/TIC-TAC-TOE V4
+Примеры запросов находятся в api_requests/TIC-TAC-TOE V5
 
 ## Контракт API
 ### 1. Регистрация новых пользователей
@@ -49,17 +49,19 @@ JSON, описание ошибки
 Key: Authorization Value: Basic YW5uYToxMjM0NQ==
 ```
 #### Ограничения
-- пользователь ранее зарегистрирован
+- пользователь с таким логином ранее зарегистрирован
 
 ### Ответ:
 #### Успешно
 Status code:
 - 200
 
-JSON, UUID пользователя в теле ответа:
+JSON, тип авторизации, access и refresh токены пользователя в теле ответа:
 ```json
 {
-    "UUID": "182aca9f-e260-40fc-bfdf-654725db84cd"
+  "type": "Bearer",
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiIwMjc5Yzc4ZS1iMzAwLTQ1YzgtYmQ1Zi1lODgwY2QwNTIyYzYiLCJ0b2tlblZlcnNpb24iOjgsImV4cCI6MTc5NTc1MzkwOSwiaWF0IjoxNzk1NzUzMDA5fQ.X-iE1S8hZ63YXbV_ysu8ajpyOTyEU2X4Pcm86XRAGbI",
+  "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiIwMjc5Yzc4ZS1iMzAwLTQ1YzgtYmQ1Zi1lODgwY2QwNTIyYzYiLCJ0b2tlblZlcnNpb24iOjgsImV4cCI6MTc5NjM1NzgwOSwiaWF0IjoxNzk1NzUzMDA5fQ.jw-mN8tRc8rvV9QUoH2coW9WoooC6GKSXFSoWYi6MAI"
 }
 ```
 
@@ -71,13 +73,69 @@ Status code:
 
 JSON, описание ошибки
 
-### 3. Создание новой игры с пользователем или компьютером
+### 3. Обновление refresh токена
+
+### POST /auth/refresh
+
+#### AUTH: refresh token -> Bearer token 
+
+#### Ограничения
+- refresh token ранее не использовался или не перевыпускался
+
+### Ответ:
+#### Успешно
+Status code:
+- 200 OK
+JSON, представляющий информацию о типе токена и токины, в теле ответа
+
+```json
+{
+  "type": "Bearer",
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiIwMjc5Yzc4ZS1iMzAwLTQ1YzgtYmQ1Zi1lODgwY2QwNTIyYzYiLCJ0b2tlblZlcnNpb24iOjksImV4cCI6MTc5NTc1NDQ1NywiaWF0IjoxNzk1NzUzNTU3fQ.mb6tTklpkZTmjpq4rCbkaEsKf3N1jOflIbZgklxPbG8",
+  "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiIwMjc5Yzc4ZS1iMzAwLTQ1YzgtYmQ1Zi1lODgwY2QwNTIyYzYiLCJ0b2tlblZlcnNpb24iOjksImV4cCI6MTc5NjM1ODM1NywiaWF0IjoxNzk1NzUzNTU3fQ.I4_-pwf94qfC02hJyVwdJF3PxMH0Ss9l-KncrpxG1sY"
+}
+```
+
+Ошибка
+Status code:
+- 401 Unauthorized - нет токена, он невалиден или истек срок
+- 500 Internal Server Error
+JSON, описание ошибки
+
+### 4. Обновление access токена
+
+### POST /auth/access
+
+#### AUTH: refresh token -> Bearer token 
+
+#### Ограничения
+- refresh token ранее не использовался или не перевыпускался
+
+### Ответ:
+#### Успешно
+Status code:
+- 200 OK
+JSON, представляющий информацию о типе токена и токины, в теле ответа
+
+```json
+{
+  "type": "Bearer",
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiIwMjc5Yzc4ZS1iMzAwLTQ1YzgtYmQ1Zi1lODgwY2QwNTIyYzYiLCJ0b2tlblZlcnNpb24iOjksImV4cCI6MTc5NTc1NDQ1NywiaWF0IjoxNzk1NzUzNTU3fQ.mb6tTklpkZTmjpq4rCbkaEsKf3N1jOflIbZgklxPbG8",
+  "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiIwMjc5Yzc4ZS1iMzAwLTQ1YzgtYmQ1Zi1lODgwY2QwNTIyYzYiLCJ0b2tlblZlcnNpb24iOjksImV4cCI6MTc5NjM1ODM1NywiaWF0IjoxNzk1NzUzNTU3fQ.I4_-pwf94qfC02hJyVwdJF3PxMH0Ss9l-KncrpxG1sY"
+}
+```
+
+Ошибка
+Status code:
+- 401 Unauthorized - нет токена, он невалиден или истек срок
+- 500 Internal Server Error
+JSON, описание ошибки
+
+### 5. Создание новой игры с пользователем или компьютером
 
 ### POST /games
-в Header логин и пароль в виде base64(login:password)
-```
-Key: Authorization Value: Basic YW5uYToxMjM0NQ==
-```
+#### AUTH: **access** token -> Bearer token 
+
 JSON в теле запроса:
 ```json
 {
@@ -86,6 +144,8 @@ JSON в теле запроса:
 ```
 #### Ограничения
 - пользователь ранее зарегистрирован
+- с выпуска access token не прошло 15 минут
+
 ### Ответ:
 #### Успешно
 Status code:
@@ -117,17 +177,16 @@ Status code:
 
 JSON, описание ошибки
 
-### 4. Получение информации о доступных текущих играх
+### 6. Получение информации о доступных текущих играх
 
 ### GET /games?gameState=waitUsers
 Query параметры (?gameState=waitUsers)
 
-в Header логин и пароль в виде base64(login:password)
-```
-Key: Authorization Value: Basic YW5uYToxMjM0NQ==
-```
+#### AUTH: **access** token -> Bearer token 
+
 #### Ограничения
 - пользователь ранее зарегистрирован
+- с выпуска access token не прошло 15 минут
 
 ### Ответ:
 #### Успешно
@@ -195,15 +254,57 @@ Status code:
 
 JSON, описание ошибки
 
-### 5. Присоединение к игре
+### 7. Получение информации о завершенных играх
 
-### PATCH /games/{uuid}/users
-в Header логин и пароль в виде base64(login:password)
-```
-Key: Authorization Value: Basic YW5uYToxMjM0NQ==
-```
+### GET /games?gameState=finished
+Query параметры (?gameState=finished)
+
+#### AUTH: **access** token -> Bearer token 
+
 #### Ограничения
 - пользователь ранее зарегистрирован
+- с выпуска access token не прошло 15 минут
+
+### Ответ:
+#### Успешно
+Status code:
+- 200 OK
+
+JSON, представляющий все найденные игры, в теле ответа:
+```json
+[
+  {
+    "id": 67,
+    "uuid": "2728c8f9-e89e-42b8-b8e3-5079edff163d",
+    "board": [
+      [1,1,2],
+      [1,2,0],
+      [2,0,0]
+        ],
+    "with_computer": true,
+    "state": "win",
+    "next_player": "cdd7497d-004e-4563-8a63-40864c945f05",
+    "winner": null,
+    "uuid_player_first": "cdd7497d-004e-4563-8a63-40864c945f05",
+    "uuid_player_second": null,
+    "update_at": "2026-11-26T16:26:56Z"
+  }
+]
+```
+#### Ошибка
+Status code:
+- 400 Bad Request
+- 500 Internal Server Error
+
+JSON, описание ошибки
+
+### 8. Присоединение к игре
+
+### PATCH /games/{uuid}/users
+#### AUTH: **access** token -> Bearer token 
+#### Ограничения
+- пользователь ранее зарегистрирован
+- с выпуска access token не прошло 15 минут
 - игра с таким uuid ранее уже зарегистрирована
 - у данной игры нет второга игрока и игра зарегистрирована c параметром "withComputer": false
 ### Ответ:
@@ -239,13 +340,10 @@ Status code:
 
 JSON, описание ошибки
 
-### 6. Обновление текущей игры (выполнение хода)
+### 9. Обновление текущей игры (выполнение хода)
 
 ### PATCH /games/{uuid}
-в Header логин и пароль в виде base64(login:password)
-```
-Key: Authorization Value: Basic YW5uYToxMjM0NQ==
-```
+#### AUTH: **access** token -> Bearer token 
 JSON в теле запроса:
 ```json
 {
@@ -295,15 +393,13 @@ Status code:
 
 JSON, описание ошибки
 
-### 7. Получение информации о текущей игре
+### 10. Получение информации о текущей игре
 
 ### GET /games/{uuid}
-в Header логин и пароль в виде base64(login:password)
-```
-Key: Authorization Value: Basic YW5uYToxMjM0NQ==
-```
+#### AUTH: **access** token -> Bearer token 
 #### Ограничения
 - пользователь зарегистрирован в данной игре
+- с выпуска access token не прошло 15 минут
 ### Ответ:
 #### Успешно
 Status code:
@@ -337,15 +433,13 @@ Status code:
 
 JSON, описание ошибки
 
-### 8. Получение информации о пользователе по UUID
+### 11. Получение информации о пользователе по UUID
 
 ### GET /users/{uuid}
-в Header логин и пароль в виде base64(login:password)
-```
-Key: Authorization Value: Basic YW5uYToxMjM0NQ==
-```
+#### AUTH: **access** token -> Bearer token 
 #### Ограничения
 - можно получить информацию о любом зарегестрированном пользователе
+- с выпуска access token не прошло 15 минут
 ### Ответ:
 #### Успешно
 Status code:
@@ -365,6 +459,82 @@ JSON, представляющий информацию о пользовате�
 Status code:
 - 400 Bad Request
 - 404 Not Found
+- 500 Internal Server Error
+
+JSON, описание ошибки
+
+### 12. Получение информации о пользователе по access
+
+### GET /users
+#### AUTH: **access** token -> Bearer token 
+#### Ограничения
+- можно получить информацию о любом зарегестрированном пользователе
+- с выпуска access token не прошло 15 минут
+### Ответ:
+#### Успешно
+Status code:
+- 200 OK
+
+JSON, представляющий информацию о пользователе, в теле ответа:
+```json
+{
+    "id": 1,
+    "uuid": "182aca9f-e260-40fc-bfdf-654725db84cd",
+    "login": "anna",
+    "createAt": "2026-10-27 15:58:49Z"
+}
+```
+
+#### Ошибка
+Status code:
+- 400 Bad Request
+- 404 Not Found
+- 500 Internal Server Error
+
+JSON, описание ошибки
+
+### 13. Получение списка лидеров
+
+### GET /users/leaders
+#### AUTH: **access** token -> Bearer token 
+JSON в теле запроса:
+```json
+{
+"count": 3
+}
+```
+#### Ограничения
+- можно получить информацию о любом зарегестрированном пользователе
+- с выпуска access token не прошло 15 минут
+### Ответ:
+#### Успешно
+Status code:
+- 200 OK
+
+JSON, представляющий информацию о лидерах, в теле ответа:
+```json
+[
+  {
+    "uuid": "cdd7497d-004e-4563-8a63-40864c945f05",
+    "login": "sveta",
+    "ratio": 3
+  },
+  {
+    "uuid": "f87a181a-a749-4165-b660-de63048ed645",
+    "login": "champion_CPG7WX2K4NFX5LKKJVDN42TVOS",
+    "ratio": 3
+  },
+  {
+    "uuid": "63f155bd-2a91-403a-90f1-e31a111e58df",
+    "login": "test_leader_Z5XHCPNKOGLKAY34MPXLDQCAZZ",
+    "ratio": 2
+  }
+]
+```
+
+#### Ошибка
+Status code:
+- 400 Bad Request
 - 500 Internal Server Error
 
 JSON, описание ошибки

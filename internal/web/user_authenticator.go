@@ -2,8 +2,10 @@ package web
 
 import (
 	"context"
+	"log"
 	"net/http"
-	"src/internal/domain"
+	"src/internal/auth"
+	"strings"
 )
 
 // contextKey - тип для ключей контекста
@@ -16,41 +18,44 @@ const (
 
 // UserAuthenticator - защита от неавторизованных запросов
 type UserAuthenticator struct {
-	userService domain.UserService
+	jwtProvider auth.JwtProvider
 }
 
 // NewUserAuthenticator - конструктор для di
-func NewUserAuthenticator(userService domain.UserService) *UserAuthenticator {
-	return &UserAuthenticator{userService: userService}
+func NewUserAuthenticator(jwtProvider auth.JwtProvider) *UserAuthenticator {
+	return &UserAuthenticator{jwtProvider: jwtProvider}
 }
 
 // Validate - это Middleware. Он принимает следующий хендлер и возвращает новый
-func (auth *UserAuthenticator) Validate(next http.HandlerFunc) http.HandlerFunc {
+func (ua *UserAuthenticator) Validate(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 
-		login, password, ok := r.BasicAuth()
-		if !ok {
-			writeError(w, http.StatusBadRequest, "Need authorization")
+		authHeader := r.Header.Get("Authorization")
+		if authHeader == "" {
+			writeError(w, http.StatusUnauthorized, "Need bearer token")
 			return
 		}
 
-		signUpRequest := domain.SignUpRequest{
-			Login:    login,
-			Password: password,
+		parts := strings.SplitN(authHeader, " ", 2)
+
+		if len(parts) != 2 || strings.ToLower(parts[0]) != "bearer" {
+			writeError(w, http.StatusUnauthorized, "Need bearer token")
+			return
 		}
 
-		uuid, err := auth.userService.LogIn(ctx, signUpRequest)
-		if err == domain.ErrLoginOrPasswordIncorrect {
+		uuidUser, err := ua.jwtProvider.ValidateAccessToken(parts[1])
+
+		if err == auth.ErrUnexpectedSigningMethod || err == auth.ErrInvalidToken || err == auth.ErrTokenExpired {
 			writeError(w, http.StatusUnauthorized, err.Error())
 			return
 		} else if err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
+			log.Printf("ERROR: %v", err)
+			writeError(w, http.StatusInternalServerError, ErrInternalServerError.Error())
 			return
 		}
 
-		// Складываем наше значение в контекст
-		newCtx := context.WithValue(ctx, userUUIDKey, uuid)
+		newCtx := context.WithValue(ctx, userUUIDKey, uuidUser)
 
 		next(w, r.WithContext(newCtx))
 	}

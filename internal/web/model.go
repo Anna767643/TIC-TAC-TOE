@@ -9,9 +9,14 @@ type reqBoard struct {
 	BoardDTO boardDTO `json:"board"`
 }
 
-// newGame - запрос при создании новой игры
+// reqNewGame - запрос при создании новой игры
 type reqNewGame struct {
 	WithComputer *bool `json:"with_computer"`
+}
+
+// reqLeaders - запрос при получения таблицы лидеров
+type reqLeaders struct {
+	Count *int `json:"count"`
 }
 
 // GameDTO - модель игры

@@ -89,6 +89,7 @@ func toUserEntity(user domain.User) userEntity {
 		UUID:         user.UUID,
 		Login:        user.Login,
 		PasswordHash: user.PasswordHash,
+		TokenVersion: user.TokenVersion,
 		CreateAt:     user.CreateAt,
 	}
 }
@@ -100,6 +101,22 @@ func toDomainUser(entity userEntity) domain.User {
 		UUID:         entity.UUID,
 		Login:        entity.Login,
 		PasswordHash: entity.PasswordHash,
+		TokenVersion: entity.TokenVersion,
 		CreateAt:     entity.CreateAt,
 	}
+}
+
+func toDomainLeaders(leaders []leader) []domain.Leader {
+	result := make([]domain.Leader, 0)
+	for _, l := range leaders {
+		res := domain.Leader{
+			UUID:  l.UUID,
+			Login: l.Login,
+			Ratio: l.Ratio,
+		}
+
+		result = append(result, res)
+	}
+
+	return result
 }

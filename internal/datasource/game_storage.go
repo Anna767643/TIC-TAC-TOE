@@ -59,6 +59,22 @@ type gameStorage interface {
 	// ErrUserNotFound
 	// "repository: select user with %s: %w"
 	selectFromUsersWithUUID(ctx context.Context, uuidUser uuid.UUID) (userEntity, error)
+
+	// updateVersionInUser - обновлении версии токена игрока по uuid игрока
+	// возвращает версию токена
+	// ErrUserNotFound
+	// "repository: update version in user %s: %w"
+	updateVersionInUser(ctx context.Context, uuidUser uuid.UUID) (int, error)
+
+	// selectHistoryGames - получение всех завершенных игр по UUID пользователя
+	// возвращает список игр
+	// "repository: select games for user %s: %w"
+	// "repository: scan games for user %s: %w"
+	selectHistoryGames(ctx context.Context, uuidUser uuid.UUID) ([]gameEntity, error)
+
+	// selectLeaders - получение соотношение количества выигранных игр к поражениям и ничьим для каждого пользователя
+	// "repository: select leaders %s: %w"
+	selectLeaders(ctx context.Context, n int) ([]leader, error)
 }
 
 // DBPool - соединение с БД, потокобезопасен
@@ -140,8 +156,11 @@ func (db *DBPool) updateSecondPlayerInGames(ctx context.Context, game gameEntity
 	sqlQuery := `
 	UPDATE games
 	SET state = $1, next_player = $2, uuid_player_second = $3, update_at = $4
-	WHERE uuid = $5 AND uuid_player_second IS NULL AND state = 'wait users';
+	WHERE uuid = $5 AND uuid_player_second IS NULL AND state = 'wait users'
+	AND uuid_player_first != $3;
 	`
+
+	// uuid_player_second добавить проверку что б пользователт не совпадали
 	tag, err := db.pool.Exec(ctx, sqlQuery, game.State, game.NextPlayer, game.UUIDPlayerSecond, game.UpdatedAt, game.UUID)
 	if err != nil {
 		return fmt.Errorf("repository: update user in game %s: %w", game.UUID, err)
@@ -211,11 +230,11 @@ func (db *DBPool) selectFromGames(ctx context.Context, uuid uuid.UUID) (gameEnti
 func (db *DBPool) insertIntoUsers(ctx context.Context, user userEntity) error {
 
 	sqlQuery := `
-	INSERT INTO users(uuid, login, password_hash, create_at)
-	VALUES ($1, $2, $3, $4);
+	INSERT INTO users(uuid, login, password_hash, token_version, create_at)
+	VALUES ($1, $2, $3, $4, $5);
 	`
 
-	_, err := db.pool.Exec(ctx, sqlQuery, user.UUID, user.Login, user.PasswordHash, user.CreateAt)
+	_, err := db.pool.Exec(ctx, sqlQuery, user.UUID, user.Login, user.PasswordHash, user.TokenVersion, user.CreateAt)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == pgerrcode.UniqueViolation { // "23505"
 		return domain.ErrLoginIncorrect
@@ -232,14 +251,14 @@ func (db *DBPool) insertIntoUsers(ctx context.Context, user userEntity) error {
 // "repository: select user with %s: %w"
 func (db *DBPool) selectFromUsersWithLogin(ctx context.Context, login string) (userEntity, error) {
 	sqlQuery := `
-	SELECT id, uuid, login, password_hash, create_at from users
+	SELECT id, uuid, login, password_hash, token_version, create_at from users
 	WHERE login = $1;
 	`
 
 	row := db.pool.QueryRow(ctx, sqlQuery, login)
 	var user userEntity
 
-	if err := row.Scan(&user.ID, &user.UUID, &user.Login, &user.PasswordHash, &user.CreateAt); err != nil {
+	if err := row.Scan(&user.ID, &user.UUID, &user.Login, &user.PasswordHash, &user.TokenVersion, &user.CreateAt); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return userEntity{}, domain.ErrUserNotFound
 		}
@@ -254,18 +273,119 @@ func (db *DBPool) selectFromUsersWithLogin(ctx context.Context, login string) (u
 // "repository: select user with %s: %w"
 func (db *DBPool) selectFromUsersWithUUID(ctx context.Context, uuidUser uuid.UUID) (userEntity, error) {
 	sqlQuery := `
-	SELECT id, uuid, login, password_hash, create_at from users
+	SELECT id, uuid, login, password_hash, token_version, create_at from users
 	WHERE uuid = $1;
 	`
 
 	row := db.pool.QueryRow(ctx, sqlQuery, uuidUser)
 	var user userEntity
 
-	if err := row.Scan(&user.ID, &user.UUID, &user.Login, &user.PasswordHash, &user.CreateAt); err != nil {
+	if err := row.Scan(&user.ID, &user.UUID, &user.Login, &user.PasswordHash, &user.TokenVersion, &user.CreateAt); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return userEntity{}, domain.ErrUserNotFound
 		}
 		return userEntity{}, fmt.Errorf("repository: select user with %s: %w", uuidUser, err)
 	}
 	return user, nil
+}
+
+// updateVersionInUser - обновлении версии токена игрока по uuid игрока
+// возвращает версию токена
+// ErrUserNotFound
+// "repository: update version in user %s: %w"
+func (db *DBPool) updateVersionInUser(ctx context.Context, uuidUser uuid.UUID) (int, error) {
+	sqlQuery := `UPDATE users
+	SET token_version = token_version + 1
+	WHERE uuid = $1 
+	RETURNING token_version;
+	`
+
+	var newVersion int
+	err := db.pool.QueryRow(ctx, sqlQuery, uuidUser).Scan(&newVersion)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, domain.ErrUserNotFound
+		}
+		return 0, fmt.Errorf("repository: update version in user %s: %w", uuidUser, err)
+	}
+
+	return newVersion, nil
+}
+
+// selectHistoryGames - получение всех завершенных игр по UUID пользователя
+// возвращает список игр
+// "repository: select games for user %s: %w"
+// "repository: scan games for user %s: %w"
+func (db *DBPool) selectHistoryGames(ctx context.Context, uuidUser uuid.UUID) ([]gameEntity, error) {
+	sqlQuery := `
+	SELECT id, uuid, board, with_computer, state, next_player, winner, uuid_player_first, uuid_player_second, update_at from games
+	WHERE (uuid_player_first = $1 OR uuid_player_second = $1) and (state = $2 OR state = $3);
+	`
+
+	rows, err := db.pool.Query(ctx, sqlQuery, uuidUser, domain.StateWin, domain.StateDraw)
+	if err != nil {
+		return []gameEntity{}, fmt.Errorf("repository: select games for user %s: %w", uuidUser, err)
+	}
+	defer rows.Close()
+	games := make([]gameEntity, 0)
+
+	for rows.Next() {
+		var game gameEntity
+		if err := rows.Scan(&game.ID, &game.UUID, &game.Board, &game.WithComputer, &game.State, &game.NextPlayer, &game.Winner, &game.UUIDPlayerFirst, &game.UUIDPlayerSecond, &game.UpdatedAt); err != nil {
+			return []gameEntity{}, fmt.Errorf("repository: scan games for user %s: %w", uuidUser, err)
+		}
+		games = append(games, game)
+	}
+
+	return games, nil
+}
+
+// selectLeaders - получение соотношение количества выигранных игр к поражениям и ничьим для каждого пользователя
+// "repository: select leaders %s: %w"
+func (db *DBPool) selectLeaders(ctx context.Context, n int) ([]leader, error) {
+	sqlQuery := `
+	WITH wins_total AS (
+		SELECT 
+			u.uuid,
+			u.login,
+			COUNT(CASE WHEN g.winner = u.uuid THEN 1 END) AS wins,
+			COUNT(CASE 
+				WHEN g.state IN ('win', 'draw') 
+				AND (g.uuid_player_first = u.uuid OR g.uuid_player_second = u.uuid) 
+				THEN 1 
+			END) AS total_games
+		FROM users u
+		LEFT JOIN games g 
+			ON (g.uuid_player_first = u.uuid OR g.uuid_player_second = u.uuid)
+			AND g.state IN ('win', 'draw')
+		GROUP BY u.uuid, u.login
+	)
+	SELECT 
+		uuid,
+		login,
+		ROUND(COALESCE(
+			wins::numeric / NULLIF(total_games - wins, 0),
+			0
+		), 2) AS ratio
+	FROM wins_total
+	ORDER BY ratio DESC
+	LIMIT $1;
+	`
+
+	rows, err := db.pool.Query(ctx, sqlQuery, n)
+	if err != nil {
+		return []leader{}, fmt.Errorf("repository: select leaders %d: %w", n, err)
+	}
+
+	defer rows.Close()
+	leaders := make([]leader, 0)
+
+	for rows.Next() {
+		var l leader
+		if err := rows.Scan(&l.UUID, &l.Login, &l.Ratio); err != nil {
+			return []leader{}, fmt.Errorf("repository: scan leaders %d: %w", n, err)
+		}
+		leaders = append(leaders, l)
+	}
+	return leaders, nil
 }

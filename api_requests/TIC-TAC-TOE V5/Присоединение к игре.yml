@@ -1,0 +1,18 @@
+info:
+  name: Присоединение к игре
+  type: http
+  seq: 8
+
+http:
+  method: PATCH
+  url: "{{base_url}}/games/9f8a616e-3a8a-436a-9d3e-58e0707ff669/users"
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiIwMjc5Yzc4ZS1iMzAwLTQ1YzgtYmQ1Zi1lODgwY2QwNTIyYzYiLCJ0b2tlblZlcnNpb24iOjgsImV4cCI6MTc5NTc0OTgwNywiaWF0IjoxNzk1NzQ4OTA3fQ.PF09ylZ0vl30eYDdiDeozhOBAwu1Gy-mx96ZKgiLVgE
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

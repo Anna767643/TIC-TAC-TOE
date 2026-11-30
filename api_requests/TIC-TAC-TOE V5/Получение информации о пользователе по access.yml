@@ -1,0 +1,18 @@
+info:
+  name: Получение информации о пользователе по access
+  type: http
+  seq: 13
+
+http:
+  method: GET
+  url: "{{base_url}}/users"
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiJjZGQ3NDk3ZC0wMDRlLTQ1NjMtOGE2My00MDg2NGM5NDVmMDUiLCJ0b2tlblZlcnNpb24iOjQsImV4cCI6MTc5NTY5MjUxMywiaWF0IjoxNzk1NjkxNjEzfQ.KRF1YcvsOIjtLz26r3Krw87O3LLLDrKzWbqJlQMlYFs
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

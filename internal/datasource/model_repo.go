@@ -29,5 +29,13 @@ type userEntity struct {
 	UUID         uuid.UUID `db:"uuid"`
 	Login        string    `db:"login"`
 	PasswordHash string    `db:"password_hash"`
+	TokenVersion int       `db:"token_version"`
 	CreateAt     time.Time `db:"create_at"`
+}
+
+// leader - информация о победителях (лидеры рейтинга)
+type leader struct {
+	UUID  uuid.UUID `db:"uuid"`
+	Login string    `db:"login"`
+	Ratio float32   `db:"ratio"`
 }

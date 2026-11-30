@@ -17,6 +17,7 @@ type mockGameRepository struct {
 	GetAvailableGamesFunc func(ctx context.Context, uuidUser uuid.UUID) ([]Game, error)
 	GetFunc               func(ctx context.Context, uuid uuid.UUID) (Game, error)
 	JoinSecondUserFunc    func(ctx context.Context, game Game) error
+	GetHistoryFunc        func(ctx context.Context, uuidUser uuid.UUID) ([]Game, error)
 }
 
 func (m *mockGameRepository) SaveNewGame(ctx context.Context, game Game) (Game, error) {
@@ -37,6 +38,10 @@ func (m *mockGameRepository) Get(ctx context.Context, uuid uuid.UUID) (Game, err
 
 func (m *mockGameRepository) JoinSecondUser(ctx context.Context, game Game) error {
 	return m.JoinSecondUserFunc(ctx, game)
+}
+
+func (m *mockGameRepository) GetHistory(ctx context.Context, uuidUser uuid.UUID) ([]Game, error) {
+	return m.GetHistoryFunc(ctx, uuidUser)
 }
 
 func TestCreateNewGame(t *testing.T) {

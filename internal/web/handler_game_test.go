@@ -21,6 +21,7 @@ type mockGameService struct {
 	JoinUserFunc          func(ctx context.Context, uuidUser uuid.UUID, uuidGame uuid.UUID) (domain.Game, error)
 	NextMoveFunc          func(ctx context.Context, board domain.Board, uuidGame uuid.UUID, uuidUser uuid.UUID) (domain.Game, error)
 	GetGameFunc           func(ctx context.Context, uuidGame uuid.UUID, uuidUser uuid.UUID) (domain.Game, error)
+	GetHistoryFunc        func(ctx context.Context, uuidUser uuid.UUID) ([]domain.Game, error)
 }
 
 func (m *mockGameService) CreateNewGame(ctx context.Context, withComputer bool, uuidUser uuid.UUID) (domain.Game, error) {
@@ -41,6 +42,10 @@ func (m *mockGameService) NextMove(ctx context.Context, board domain.Board, uuid
 
 func (m *mockGameService) GetGame(ctx context.Context, uuidGame uuid.UUID, uuidUser uuid.UUID) (domain.Game, error) {
 	return m.GetGameFunc(ctx, uuidGame, uuidUser)
+}
+
+func (m *mockGameService) GetHistory(ctx context.Context, uuidUser uuid.UUID) ([]domain.Game, error) {
+	return m.GetHistoryFunc(ctx, uuidUser)
 }
 
 func TestHandleCreateGame(t *testing.T) {
@@ -152,7 +157,7 @@ func TestHandleCreateGame(t *testing.T) {
 	}
 }
 
-func TestHandleGetAvailableGames(t *testing.T) {
+func TestHandleGetGames(t *testing.T) {
 	uuidGame := uuid.New()
 	uuidUser := uuid.New()
 	createAt := time.Now().UTC()
@@ -165,7 +170,7 @@ func TestHandleGetAvailableGames(t *testing.T) {
 		expectedInBody string
 	}{
 		{
-			name: "OK",
+			name: "OK waitUsers",
 			setupmocks: func(m *mockGameService) {
 				m.GetAvailableGamesFunc = func(ctx context.Context, uuidUser uuid.UUID) ([]domain.Game, error) {
 					return []domain.Game{
@@ -191,18 +196,49 @@ func TestHandleGetAvailableGames(t *testing.T) {
 			expectedInBody: fmt.Sprintf(`"uuid":"%s"`, uuidGame.String()),
 		},
 		{
+			name: "OK finish",
+			setupmocks: func(m *mockGameService) {
+				m.GetHistoryFunc = func(ctx context.Context, uuidUser uuid.UUID) ([]domain.Game, error) {
+					return []domain.Game{
+						{
+							ID:   200,
+							UUID: uuidGame,
+							Board: domain.Board{
+								{1, 0, 2},
+								{0, 1, 0},
+								{2, 0, 1},
+							},
+							WithComputer:    false,
+							State:           domain.StateWin,
+							NextPlayer:      nil,
+							UUIDPlayerFirst: uuidUser,
+							UpdatedAt:       createAt,
+						},
+					}, nil
+				}
+			},
+			queryParams:    "?gameState=finished",
+			expectedCode:   http.StatusOK,
+			expectedInBody: fmt.Sprintf(`"uuid":"%s"`, uuidGame.String()),
+		},
+		{
 			name: "Wrong query param",
 			setupmocks: func(m *mockGameService) {
-				m.GetAvailableGamesFunc = func(ctx context.Context, uuidUser uuid.UUID) ([]domain.Game, error) {
-					return nil, nil
-				}
 			},
 			queryParams:    "?gameState=active",
 			expectedCode:   http.StatusBadRequest,
 			expectedInBody: `{"error":"need query param gameState"}`,
 		},
 		{
-			name: "Service error",
+			name: "Missing query param",
+			setupmocks: func(m *mockGameService) {
+			},
+			queryParams:    "",
+			expectedCode:   http.StatusBadRequest,
+			expectedInBody: `{"error":"need query param gameState"}`,
+		},
+		{
+			name: "Service error waitUsers",
 			setupmocks: func(m *mockGameService) {
 				m.GetAvailableGamesFunc = func(ctx context.Context, uuidUser uuid.UUID) ([]domain.Game, error) {
 					return nil, domain.ErrContextCanceled
@@ -210,7 +246,18 @@ func TestHandleGetAvailableGames(t *testing.T) {
 			},
 			queryParams:    "?gameState=waitUsers",
 			expectedCode:   http.StatusInternalServerError,
-			expectedInBody: `{"error":"context canceled"}`,
+			expectedInBody: fmt.Sprintf(`{"error":"%s"}`, ErrInternalServerError.Error()),
+		},
+		{
+			name: "Service error finish",
+			setupmocks: func(m *mockGameService) {
+				m.GetHistoryFunc = func(ctx context.Context, uuidUser uuid.UUID) ([]domain.Game, error) {
+					return nil, domain.ErrContextCanceled
+				}
+			},
+			queryParams:    "?gameState=finished",
+			expectedCode:   http.StatusInternalServerError,
+			expectedInBody: fmt.Sprintf(`{"error":"%s"}`, ErrInternalServerError.Error()),
 		},
 	}
 
@@ -228,7 +275,7 @@ func TestHandleGetAvailableGames(t *testing.T) {
 
 			rec := httptest.NewRecorder()
 
-			handler.handleGetAvailableGames(rec, req)
+			handler.handleGetGames(rec, req)
 
 			if rec.Code != tc.expectedCode {
 				t.Errorf("Wait HTTP status %d, get %d. Body request: %s", tc.expectedCode, rec.Code, rec.Body.String())
@@ -320,7 +367,7 @@ func TestHandleJoinUser(t *testing.T) {
 
 			handler := NewGameHandler(mockGS)
 
-			req := httptest.NewRequest(http.MethodPatch, "/games/"+tc.gameID+"/users", nil)
+			req := httptest.NewRequest(http.MethodPost, "/games/"+tc.gameID+"/users", nil)
 			newCtx := context.WithValue(context.Background(), userUUIDKey, uuidUser)
 			req = req.WithContext(newCtx)
 

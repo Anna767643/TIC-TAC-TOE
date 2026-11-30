@@ -13,8 +13,10 @@ import (
 // mockUserRepository - заглушка для репозитория,
 // что бы проверить работу функций userService
 type mockUserRepository struct {
-	SaveFunc func(ctx context.Context, user User) error
-	GetFunc  func(ctx context.Context, login string, uuidUser uuid.UUID) (User, error)
+	SaveFunc          func(ctx context.Context, user User) error
+	GetFunc           func(ctx context.Context, login string, uuidUser uuid.UUID) (User, error)
+	UpdateVersionFunc func(ctx context.Context, uuidUser uuid.UUID) (int, error)
+	GetLeadersFunc    func(ctx context.Context, n int) ([]Leader, error)
 }
 
 func (m *mockUserRepository) Save(ctx context.Context, user User) error {
@@ -23,6 +25,14 @@ func (m *mockUserRepository) Save(ctx context.Context, user User) error {
 
 func (m *mockUserRepository) Get(ctx context.Context, login string, uuidUser uuid.UUID) (User, error) {
 	return m.GetFunc(ctx, login, uuidUser)
+}
+
+func (m *mockUserRepository) UpdateVersion(ctx context.Context, uuidUser uuid.UUID) (int, error) {
+	return m.UpdateVersionFunc(ctx, uuidUser)
+}
+
+func (m *mockUserRepository) GetLeaders(ctx context.Context, n int) ([]Leader, error) {
+	return m.GetLeadersFunc(ctx, n)
 }
 
 func TestRegister(t *testing.T) {
@@ -180,12 +190,12 @@ func TestLogIn(t *testing.T) {
 	passwordHash, _ := bcrypt.GenerateFromPassword([]byte("12345"), 10)
 
 	testCases := []struct {
-		testName       string
-		setupMock      func(*mockUserRepository)
-		signUpRequest  SignUpRequest
-		expectedResult uuid.UUID
-		expectedErr    error
-		cancelCtx      bool
+		testName      string
+		setupMock     func(*mockUserRepository)
+		signUpRequest SignUpRequest
+		expectedUser  User
+		expectedErr   error
+		cancelCtx     bool
 	}{
 		{
 			testName: "OK",
@@ -202,8 +212,12 @@ func TestLogIn(t *testing.T) {
 				Login:    "Anna",
 				Password: "12345",
 			},
-			expectedResult: userId,
-			expectedErr:    nil,
+			expectedUser: User{
+				UUID:         userId,
+				Login:        "Anna",
+				PasswordHash: string(passwordHash),
+			},
+			expectedErr: nil,
 		},
 		{
 			testName: "Password is incorrect",
@@ -220,8 +234,8 @@ func TestLogIn(t *testing.T) {
 				Login:    "Anna",
 				Password: "123",
 			},
-			expectedResult: uuid.UUID{},
-			expectedErr:    ErrLoginOrPasswordIncorrect,
+			expectedUser: User{},
+			expectedErr:  ErrLoginOrPasswordIncorrect,
 		},
 		{
 			testName: "Login is incorrect",
@@ -234,8 +248,8 @@ func TestLogIn(t *testing.T) {
 				Login:    "Anna",
 				Password: "12345",
 			},
-			expectedResult: uuid.UUID{},
-			expectedErr:    ErrLoginOrPasswordIncorrect,
+			expectedUser: User{},
+			expectedErr:  ErrLoginOrPasswordIncorrect,
 		},
 		{
 			testName: "ErrContextCanceled",
@@ -248,9 +262,9 @@ func TestLogIn(t *testing.T) {
 				Login:    "Anna",
 				Password: "12345",
 			},
-			expectedResult: uuid.UUID{},
-			expectedErr:    ErrContextCanceled,
-			cancelCtx:      true,
+			expectedUser: User{},
+			expectedErr:  ErrContextCanceled,
+			cancelCtx:    true,
 		},
 	}
 	for _, tc := range testCases {
@@ -276,8 +290,8 @@ func TestLogIn(t *testing.T) {
 				t.Errorf("Result was incorrect, got: %s, want: %s", err, tc.expectedErr)
 			}
 
-			if result != tc.expectedResult {
-				t.Errorf("Result was incorrect, got: %s, want: %s", result, tc.expectedResult)
+			if result != tc.expectedUser {
+				t.Errorf("Result was incorrect, got: %v, want: %v", result, tc.expectedUser)
 			}
 		})
 	}

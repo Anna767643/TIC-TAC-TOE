@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"src/internal/domain"
 
@@ -27,14 +28,19 @@ func NewGameHandler(gameService domain.GameService) *GameHandler {
 // Register - регистрирует маршруты
 func (h *GameHandler) Register(mux *http.ServeMux, auth *UserAuthenticator, u *UserHandler) {
 	mux.HandleFunc("POST /users", u.handleUsersCreate)
-	mux.HandleFunc("POST /sessions", u.handleSessionCreate)
+	mux.HandleFunc("POST /auth", u.handleSessionCreate)
+	mux.HandleFunc("POST /auth/access", u.handleRefreshAccessToken)
+	mux.HandleFunc("POST /auth/refresh", u.handleRefreshRefreshToken)
+
+	mux.HandleFunc("GET /users/leaders", auth.Validate(u.handleGetLeaders))
 	mux.HandleFunc("GET /users/{uuid}", auth.Validate(u.handleGetUserInfo))
+	mux.HandleFunc("GET /users", auth.Validate(u.handleGetUserInfoWithAccess))
 
 	mux.HandleFunc("POST /games", auth.Validate(h.handleCreateGame))
-	mux.HandleFunc("GET /games", auth.Validate(h.handleGetAvailableGames))
+	mux.HandleFunc("GET /games", auth.Validate(h.handleGetGames))
 	mux.HandleFunc("GET /games/{uuid}", auth.Validate(h.handleGetGameInfo))
 	mux.HandleFunc("PATCH /games/{uuid}/users", auth.Validate(h.handleJoinUser))
-	mux.HandleFunc("PATCH /games/{uuid}", auth.Validate(h.handlePatchCurrentGame))
+	mux.HandleFunc("POST /games/{uuid}", auth.Validate(h.handlePatchCurrentGame))
 }
 
 /*
@@ -88,9 +94,12 @@ func (h *GameHandler) handleCreateGame(w http.ResponseWriter, r *http.Request) {
 }
 
 /*
-handleGetAvailableGames - получение информации о доступных играх
+handleGetGames - получение информации об играх
 Method GET /games
-Query параметры (?gameState=waitUsers)
+Query параметры (?gameState=waitUsers) - получение информации о доступных играх
+
+Method GET /games
+Query параметры (?gameState=finish) - получение информации о завершенных играх по access токену
 
 Ответ:
 Успешно
@@ -104,21 +113,28 @@ Status code:
 - 500 Internal Server Error
 JSON, описание ошибки
 */
-func (h *GameHandler) handleGetAvailableGames(w http.ResponseWriter, r *http.Request) {
+func (h *GameHandler) handleGetGames(w http.ResponseWriter, r *http.Request) {
 	ctx, uuidUser, err := getUUIDUser(w, r)
 	if err != nil {
 		return
 	}
 
-	queryParam := r.FormValue("gameState")
-	if queryParam != "waitUsers" {
+	gameState := r.FormValue("gameState")
+
+	var games []domain.Game
+	switch gameState {
+	case "waitUsers":
+		games, err = h.gameService.GetAvailableGames(ctx, uuidUser)
+	case "finished":
+		games, err = h.gameService.GetHistory(ctx, uuidUser)
+	default:
 		writeError(w, http.StatusBadRequest, "need query param gameState")
 		return
 	}
 
-	games, err := h.gameService.GetAvailableGames(ctx, uuidUser)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		log.Printf("ERROR: %v", err)
+		writeError(w, http.StatusInternalServerError, ErrInternalServerError.Error())
 		return
 	}
 
@@ -133,7 +149,7 @@ func (h *GameHandler) handleGetAvailableGames(w http.ResponseWriter, r *http.Req
 
 /*
 handleJoinUser - присоединение пользователя к игре
-Method PATCH /games/{uuid}/users
+Method POST /games/{uuid}/users
 
 Ответ:
 Успешно

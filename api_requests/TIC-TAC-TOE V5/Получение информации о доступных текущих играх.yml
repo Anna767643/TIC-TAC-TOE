@@ -1,7 +1,7 @@
 info:
   name: Получение информации о доступных текущих играх
   type: http
-  seq: 4
+  seq: 6
 
 http:
   method: GET
@@ -11,9 +11,8 @@ http:
       value: waitUsers
       type: query
   auth:
-    type: basic
-    username: anna
-    password: "12345"
+    type: bearer
+    token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiJjZGQ3NDk3ZC0wMDRlLTQ1NjMtOGE2My00MDg2NGM5NDVmMDUiLCJ0b2tlblZlcnNpb24iOjUsImV4cCI6MTc5NTcxMTA2NCwiaWF0IjoxNzk1NzEwMTY0fQ.NTxpXMNxBj0isEKSUdMEHaX6a3-QZ8i3V4lNKv9i6rk
 
 settings:
   encodeUrl: true

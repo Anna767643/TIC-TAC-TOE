@@ -55,6 +55,16 @@ type GameRepository interface {
 		"repository: select game %s: %w"
 	*/
 	Get(ctx context.Context, uuid uuid.UUID) (Game, error)
+
+	/*
+		GetHistory - получает список завершенных игр по UUID игрока
+		Возвращает список игр
+		Ошибки:
+		ErrContextCanceled
+		"repository: select games for user %s: %w"
+		"repository: scan games for user %s: %w"
+	*/
+	GetHistory(ctx context.Context, uuidUser uuid.UUID) ([]Game, error)
 }
 
 // UserRepository - хранение информации об игроках
@@ -77,4 +87,21 @@ type UserRepository interface {
 		"repository: select user with %s: %w"
 	*/
 	Get(ctx context.Context, login string, uuidUser uuid.UUID) (User, error)
+
+	/*
+		UpdateVersion - обновляет версию токена и возвращает значение токена
+		Ошибки:
+		ErrContextCanceled
+		ErrUserNotFound
+		"repository: update version in user %s: %w"
+	*/
+	UpdateVersion(ctx context.Context, uuidUser uuid.UUID) (int, error)
+
+	/*
+		GetLeaders - получение соотношение количества выигранных игр к поражениям и ничьим для каждого пользователя
+		Ошибки:
+		ErrContextCanceled
+		"repository: select leaders %s: %w"
+	*/
+	GetLeaders(ctx context.Context, n int) ([]Leader, error)
 }

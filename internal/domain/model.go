@@ -67,5 +67,13 @@ type User struct {
 	UUID         uuid.UUID
 	Login        string
 	PasswordHash string
+	TokenVersion int
 	CreateAt     time.Time
+}
+
+// Leader - информация о победителях (лидеры рейтинга)
+type Leader struct {
+	UUID  uuid.UUID `json:"uuid"`
+	Login string    `json:"login"`
+	Ratio float32   `json:"ratio"`
 }

@@ -5,13 +5,11 @@ import (
 	"crypto/rand"
 	"strings"
 
-	// "errors"
 	"src/internal/domain"
 	"testing"
 	"time"
 
 	uuid "github.com/google/uuid"
-	// "github.com/jackc/pgx/v5"
 )
 
 // ------------- GAMES -------------
@@ -269,6 +267,22 @@ func TestUpdateSecondPlayerInGames(t *testing.T) {
 		expectedError string
 		cancelCtx     bool
 	}{
+		{
+			name: "domain.ErrAddUser: add first user two times",
+			game: gameEntity{
+				UUID:         validGame.UUID,
+				Board:        "0, 0, 0, 0, 0, 0, 0, 0, 0",
+				WithComputer: false,
+				State:        domain.StateNextMove,
+				NextPlayer:   &validUserFirst.UUID,
+
+				UUIDPlayerFirst:  validUserFirst.UUID,
+				UUIDPlayerSecond: &validUserFirst.UUID,
+
+				UpdatedAt: time.Now(),
+			},
+			expectedError: domain.ErrAddUser.Error(),
+		},
 		{
 			name: "OK",
 			game: gameEntity{
@@ -761,6 +775,354 @@ func TestSelectFromUsersWithLogin(t *testing.T) {
 				}
 			}
 
+		})
+	}
+}
+
+func TestUpdateVersionInUser(t *testing.T) {
+	db, err := NewDBPool("postgres://postgres:12345@localhost:5432/tic_tac_toe")
+	if err != nil {
+		t.Fatalf("Failed to connect to the database: %v", err)
+	}
+	defer db.pool.Close()
+
+	insertUser := userEntity{
+		UUID:         uuid.New(),
+		Login:        rand.Text(),
+		PasswordHash: rand.Text(),
+		CreateAt:     time.Now(),
+	}
+
+	ctxSetup, cancelSetup := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancelSetup()
+
+	err = db.insertIntoUsers(ctxSetup, insertUser)
+	if err != nil {
+		t.Fatalf("Error to insert test user: %v", err)
+	}
+
+	testCases := []struct {
+		name            string
+		uuidUser        uuid.UUID
+		expectedVersion int
+		expectedError   string
+		cancelCtx       bool
+	}{
+		{
+			name:            "OK: First update (0 -> 1)",
+			uuidUser:        insertUser.UUID,
+			expectedVersion: 1,
+			expectedError:   "",
+		},
+		{
+			name:            "OK: Second update (1 -> 2) proves increment",
+			uuidUser:        insertUser.UUID,
+			expectedVersion: 2,
+			expectedError:   "",
+		},
+		{
+			name:            "ErrUserNotFound: Non-existent UUID",
+			uuidUser:        uuid.New(),
+			expectedVersion: 0,
+			expectedError:   domain.ErrUserNotFound.Error(),
+		},
+		{
+			name:            "Context Canceled",
+			uuidUser:        insertUser.UUID,
+			expectedVersion: 0,
+			expectedError:   "repository: update version in user",
+			cancelCtx:       true,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			if tc.cancelCtx {
+				cancel()
+			} else {
+				defer cancel()
+			}
+
+			newVersion, err := db.updateVersionInUser(ctx, tc.uuidUser)
+
+			if tc.expectedError == "" {
+				if err != nil {
+					t.Fatalf("Expected no error, but got: %v", err)
+				}
+				if newVersion != tc.expectedVersion {
+					t.Errorf("Expected version %d, but got %d", tc.expectedVersion, newVersion)
+				}
+			} else {
+				if err == nil {
+					t.Fatalf("Expected error containing %q, but got nil", tc.expectedError)
+				}
+
+				if !strings.Contains(strings.ToLower(err.Error()), strings.ToLower(tc.expectedError)) {
+					t.Errorf("Expected error to contain %q, but got: %v", tc.expectedError, err)
+				}
+
+				if newVersion != 0 {
+					t.Errorf("Expected version 0 on error, but got %d", newVersion)
+				}
+			}
+		})
+	}
+}
+
+func TestSelectHistoryGames(t *testing.T) {
+	db, err := NewDBPool("postgres://postgres:12345@localhost:5432/tic_tac_toe")
+	if err != nil {
+		t.Fatalf("Failed to connect to the database: %v", err)
+	}
+	defer db.pool.Close()
+
+	ctxSetup, cancelSetup := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancelSetup()
+
+	user1 := userEntity{
+		UUID:         uuid.New(),
+		Login:        rand.Text(),
+		PasswordHash: rand.Text(),
+		CreateAt:     time.Now(),
+	}
+	user2 := userEntity{
+		UUID:         uuid.New(),
+		Login:        rand.Text(),
+		PasswordHash: rand.Text(),
+		CreateAt:     time.Now(),
+	}
+	user3 := userEntity{
+		UUID:         uuid.New(),
+		Login:        rand.Text(),
+		PasswordHash: rand.Text(),
+		CreateAt:     time.Now(),
+	}
+
+	for _, u := range []userEntity{user1, user2, user3} {
+		if err := db.insertIntoUsers(ctxSetup, u); err != nil {
+			t.Fatalf("Error to insert test user %s: %v", u.Login, err)
+		}
+	}
+
+	gamesToInsert := []struct {
+		uuid       uuid.UUID
+		state      string
+		player1    uuid.UUID
+		player2    *uuid.UUID
+		winner     *uuid.UUID
+		nextPlayer *uuid.UUID
+	}{
+		{uuid: uuid.New(), state: string(domain.StateWin), player1: user1.UUID, player2: &user2.UUID, winner: &user1.UUID, nextPlayer: &user2.UUID},
+		{uuid: uuid.New(), state: string(domain.StateDraw), player1: user1.UUID, player2: &user2.UUID, winner: &uuid.Nil, nextPlayer: &uuid.Nil},
+		{uuid: uuid.New(), state: string(domain.StateNextMove), player1: user1.UUID, player2: &user2.UUID, winner: &uuid.Nil, nextPlayer: &user1.UUID},   // Не должна попасть в выборку
+		{uuid: uuid.New(), state: string(domain.StateNextMove), player1: user3.UUID, player2: &user2.UUID, winner: &user3.UUID, nextPlayer: &user2.UUID}, // Игра другого пользователя
+	}
+
+	for _, g := range gamesToInsert {
+		_, err = db.pool.Exec(ctxSetup, `
+			INSERT INTO games (uuid, board, with_computer, state, next_player, winner, uuid_player_first, uuid_player_second, update_at)
+			VALUES ($1, '[]', false, $2, $3, $4, $5, $6, NOW())
+		`, g.uuid, g.state, g.nextPlayer, g.winner, g.player1, g.player2)
+
+		if err != nil {
+			t.Fatalf("Error to insert test game: %v", err)
+		}
+	}
+
+	testCases := []struct {
+		name          string
+		uuidUser      uuid.UUID
+		expectedLen   int
+		expectedError string
+		cancelCtx     bool
+	}{
+		{
+			name:          "OK: User has finished games (Win and Draw)",
+			uuidUser:      user1.UUID,
+			expectedLen:   2,
+			expectedError: "",
+		},
+		{
+			name:          "OK: User has no finished games",
+			uuidUser:      user3.UUID,
+			expectedLen:   0,
+			expectedError: "",
+		},
+		{
+			name:          "Err: Context Canceled",
+			uuidUser:      user1.UUID,
+			expectedLen:   0,
+			expectedError: "repository: select games for user",
+			cancelCtx:     true,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			if tc.cancelCtx {
+				cancel()
+			} else {
+				defer cancel()
+			}
+
+			games, err := db.selectHistoryGames(ctx, tc.uuidUser)
+
+			if tc.expectedError == "" {
+				if err != nil {
+					t.Fatalf("Expected no error, but got: %v", err)
+				}
+				if len(games) != tc.expectedLen {
+					t.Errorf("Expected %d games, but got %d", tc.expectedLen, len(games))
+				}
+
+				for _, game := range games {
+					if game.State != domain.StateWin && game.State != domain.StateDraw {
+						t.Errorf("Expected game state to be Win or Draw, but got: %s", game.State)
+					}
+				}
+			} else {
+				if err == nil {
+					t.Fatalf("Expected error containing %q, but got nil", tc.expectedError)
+				}
+
+				if !strings.Contains(strings.ToLower(err.Error()), strings.ToLower(tc.expectedError)) {
+					t.Errorf("Expected error to contain %q, but got: %v", tc.expectedError, err)
+				}
+
+				if len(games) != 0 {
+					t.Errorf("Expected 0 games on error, but got %d", len(games))
+				}
+			}
+		})
+	}
+}
+
+func TestSelectLeaders(t *testing.T) {
+	db, err := NewDBPool("postgres://postgres:12345@localhost:5432/tic_tac_toe")
+	if err != nil {
+		t.Fatalf("Failed to connect to the database: %v", err)
+	}
+	defer db.pool.Close()
+
+	ctxSetup, cancelSetup := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancelSetup()
+
+	testUser := userEntity{
+		UUID:         uuid.New(),
+		Login:        "test_leader_" + rand.Text(),
+		PasswordHash: rand.Text(),
+		CreateAt:     time.Now(),
+	}
+
+	if err := db.insertIntoUsers(ctxSetup, testUser); err != nil {
+		t.Fatalf("Error to insert test user: %v", err)
+	}
+
+	insertGame := func(state string, p1, p2 *uuid.UUID, winner *uuid.UUID) {
+		_, err = db.pool.Exec(ctxSetup, `
+			INSERT INTO games (uuid, board, with_computer, state, next_player, winner, uuid_player_first, uuid_player_second, update_at)
+			VALUES ($1, '[]', false, $2, $3, $4, $5, $6, NOW())
+		`, uuid.New(), state, nil, winner, p1, p2)
+		if err != nil {
+			t.Fatalf("Error to insert test game: %v", err)
+		}
+	}
+
+	insertGame(string(domain.StateWin), &testUser.UUID, nil, &testUser.UUID)
+	insertGame(string(domain.StateWin), &testUser.UUID, nil, &testUser.UUID)
+	insertGame(string(domain.StateDraw), &testUser.UUID, nil, nil)
+
+	testCases := []struct {
+		name             string
+		limit            int
+		checkFunc        func(t *testing.T, leaders []leader, err error)
+		expectedErrorMsg string
+		cancelCtx        bool
+	}{
+		{
+			name:  "OK: Correct ratio calculation for specific user",
+			limit: 10000,
+			checkFunc: func(t *testing.T, leaders []leader, err error) {
+				if err != nil {
+					t.Fatalf("Expected no error, but got: %v", err)
+				}
+
+				var found bool
+				var actualRatio float32
+
+				for _, l := range leaders {
+					if l.UUID == testUser.UUID {
+						found = true
+						actualRatio = l.Ratio
+						break
+					}
+				}
+
+				if !found {
+					t.Errorf("Expected to find test user %s in leaders list, but didn't. Total leaders returned: %d", testUser.Login, len(leaders))
+				}
+
+				if actualRatio < 1.99 || actualRatio > 2.01 {
+					t.Errorf("Expected ratio to be ~2.00, but got %v", actualRatio)
+				}
+			},
+		},
+		{
+			name:  "OK: Respects LIMIT parameter",
+			limit: 1,
+			checkFunc: func(t *testing.T, leaders []leader, err error) {
+				if err != nil {
+					t.Fatalf("Expected no error, but got: %v", err)
+				}
+				if len(leaders) > 1 {
+					t.Errorf("Expected at most 1 leader due to LIMIT 1, but got %d", len(leaders))
+				}
+			},
+		},
+		{
+			name:  "OK: Limit 0 returns empty slice",
+			limit: 0,
+			checkFunc: func(t *testing.T, leaders []leader, err error) {
+				if err != nil {
+					t.Fatalf("Expected no error, but got: %v", err)
+				}
+				if len(leaders) != 0 {
+					t.Errorf("Expected 0 leaders for limit 0, but got %d", len(leaders))
+				}
+			},
+		},
+		{
+			name:             "Err: Context Canceled",
+			limit:            5,
+			expectedErrorMsg: "repository: select leaders",
+			cancelCtx:        true,
+			checkFunc: func(t *testing.T, leaders []leader, err error) {
+				if err == nil {
+					t.Fatalf("Expected error containing %q, but got nil", "repository: select leaders")
+				}
+				if !strings.Contains(strings.ToLower(err.Error()), strings.ToLower("repository: select leaders")) {
+					t.Errorf("Expected error to contain %q, but got: %v", "repository: select leaders", err)
+				}
+				if len(leaders) != 0 {
+					t.Errorf("Expected 0 leaders on error, but got %d", len(leaders))
+				}
+			},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			if tc.cancelCtx {
+				cancel()
+			} else {
+				defer cancel()
+			}
+
+			leaders, err := db.selectLeaders(ctx, tc.limit)
+			tc.checkFunc(t, leaders, err)
 		})
 	}
 }

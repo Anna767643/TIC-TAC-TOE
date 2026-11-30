@@ -1,6 +1,8 @@
 package di
 
 import (
+	"src/internal/auth"
+	"src/internal/config"
 	"src/internal/datasource"
 	"src/internal/domain"
 	"src/internal/web"
@@ -11,8 +13,8 @@ import (
 // Module - полный граф зависимостей приложения
 var Module = fx.Options(
 	fx.Provide(
-		newConfig,
-		func(cfg *Config) string {
+		config.NewConfig,
+		func(cfg *config.Config) string {
 			return cfg.DBDSN
 		},
 		datasource.NewDBPool,
@@ -20,6 +22,8 @@ var Module = fx.Options(
 		datasource.NewUserRepository,
 		domain.NewGameService,
 		domain.NewUserService,
+		auth.NewJwtProvider,
+		auth.NewAuthServiceImpl,
 		web.NewGameHandler,
 		web.NewUserHandler,
 		web.NewUserAuthenticator,

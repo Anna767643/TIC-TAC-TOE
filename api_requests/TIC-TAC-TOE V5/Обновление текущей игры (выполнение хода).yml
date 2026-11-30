@@ -1,0 +1,28 @@
+info:
+  name: Обновление текущей игры (выполнение хода)
+  type: http
+  seq: 9
+
+http:
+  method: POST
+  url: "{{base_url}}/games/9f8a616e-3a8a-436a-9d3e-58e0707ff669"
+  body:
+    type: json
+    data: |-
+      {
+        "board": [
+            [1,0,0],
+            [2,1,0],
+            [0,2,1]
+          ]
+      }
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiJjZGQ3NDk3ZC0wMDRlLTQ1NjMtOGE2My00MDg2NGM5NDVmMDUiLCJ0b2tlblZlcnNpb24iOjUsImV4cCI6MTc5NTc0OTc1NCwiaWF0IjoxNzk1NzQ4ODU0fQ.QIUAkCKT_hW7EV-P4G2QuMP07hQ4KbLvrsbet20JJL0
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

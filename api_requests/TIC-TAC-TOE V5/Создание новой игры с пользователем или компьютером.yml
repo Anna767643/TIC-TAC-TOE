@@ -1,7 +1,7 @@
 info:
   name: Создание новой игры с пользователем или компьютером
   type: http
-  seq: 3
+  seq: 5
 
 http:
   method: POST
@@ -10,12 +10,11 @@ http:
     type: json
     data: |-
       {
-      "with_computer": true
-      }
+      "with_computer": false
+      }    
   auth:
-    type: basic
-    username: anna
-    password: "12345"
+    type: bearer
+    token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiJjZGQ3NDk3ZC0wMDRlLTQ1NjMtOGE2My00MDg2NGM5NDVmMDUiLCJ0b2tlblZlcnNpb24iOjUsImV4cCI6MTc5NTc0OTc1NCwiaWF0IjoxNzk1NzQ4ODU0fQ.QIUAkCKT_hW7EV-P4G2QuMP07hQ4KbLvrsbet20JJL0
 
 settings:
   encodeUrl: true

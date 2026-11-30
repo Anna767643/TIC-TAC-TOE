@@ -15,6 +15,7 @@ func CreateTableUsers(ctx context.Context, pool *pgxpool.Pool) error {
 	uuid UUID NOT NULL UNIQUE,
 	login VARCHAR(255) NOT NULL UNIQUE,
 	password_hash VARCHAR(255) NOT NULL,
+	token_version INTEGER,
 	create_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 	);
 	`

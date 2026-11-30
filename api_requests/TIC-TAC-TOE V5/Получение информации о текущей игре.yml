@@ -1,0 +1,18 @@
+info:
+  name: Получение информации о текущей игре
+  type: http
+  seq: 11
+
+http:
+  method: GET
+  url: "{{base_url}}/games/01b56fb6-f5cf-4800-92d2-9f9c325b02b3"
+  auth:
+    type: bearer
+    token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiIwMjc5Yzc4ZS1iMzAwLTQ1YzgtYmQ1Zi1lODgwY2QwNTIyYzYiLCJ0b2tlblZlcnNpb24iOjEsImV4cCI6MTc5NTY4MTExMSwiaWF0IjoxNzk1NjgwMjExfQ.XqcMhsT9M21och6iQW36WITRniPA_6fWQ7r1xd37ow0
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

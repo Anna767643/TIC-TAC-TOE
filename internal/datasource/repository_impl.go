@@ -158,6 +158,36 @@ func (r *gameRepository) Get(ctx context.Context, uuid uuid.UUID) (domain.Game, 
 	return v, nil
 }
 
+/*
+GetHistory - получает список завершенных игр по UUID игрока
+Возвращает список игр
+Ошибки:
+ErrContextCanceled
+"repository: select games for user %s: %w"
+"repository: scan games for user %s: %w"
+*/
+func (r *gameRepository) GetHistory(ctx context.Context, uuidUser uuid.UUID) ([]domain.Game, error) {
+	if err := ctx.Err(); err != nil {
+		return []domain.Game{}, domain.ErrContextCanceled
+	}
+
+	entityGames, err := r.gs.selectHistoryGames(ctx, uuidUser)
+	if err != nil {
+		return []domain.Game{}, err
+	}
+
+	domainGames := make([]domain.Game, 0)
+	for i := range entityGames {
+		domainGame, err := toDomainGame(entityGames[i])
+		if err != nil {
+			return []domain.Game{}, fmt.Errorf("repository: failed to map game entity to domain: %w", err)
+		}
+		domainGames = append(domainGames, domainGame)
+	}
+
+	return domainGames, nil
+}
+
 // gameRepository - реализация domain.GameRepository поверх gameStorage
 type userRepository struct {
 	gs gameStorage
@@ -223,4 +253,45 @@ func (u *userRepository) Get(ctx context.Context, login string, uuidUser uuid.UU
 	domainUser := toDomainUser(userEntity)
 
 	return domainUser, nil
+}
+
+/*
+UpdateVersion - обновляет версию токена и возвращает значение токена
+Ошибки:
+ErrContextCanceled
+ErrUserNotFound
+"repository: update version in user %s: %w"
+*/
+func (u *userRepository) UpdateVersion(ctx context.Context, uuidUser uuid.UUID) (int, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, domain.ErrContextCanceled
+	}
+
+	version, err := u.gs.updateVersionInUser(ctx, uuidUser)
+	if err != nil {
+		return 0, err
+	}
+
+	return version, nil
+}
+
+/*
+selectLeaders - получение соотношение количества выигранных игр к поражениям и ничьим для каждого пользователя
+Ошибки:
+ErrContextCanceled
+"repository: select leaders %s: %w"
+*/
+func (u *userRepository) GetLeaders(ctx context.Context, n int) ([]domain.Leader, error) {
+	if err := ctx.Err(); err != nil {
+		return []domain.Leader{}, domain.ErrContextCanceled
+	}
+
+	leaders, err := u.gs.selectLeaders(ctx, n)
+	if err != nil {
+		return []domain.Leader{}, err
+	}
+
+	result := toDomainLeaders(leaders)
+
+	return result, nil
 }

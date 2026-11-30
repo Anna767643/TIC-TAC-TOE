@@ -24,6 +24,9 @@ type mockGameStorage struct {
 	selectFromUsersWithUUIDFunc     func(ctx context.Context, uuidUser uuid.UUID) (userEntity, error)
 	updateGamesFunc                 func(ctx context.Context, game gameEntity) error
 	updateSecondPlayerInGamesFunc   func(ctx context.Context, game gameEntity) error
+	updateVersionInUserFunc         func(ctx context.Context, uuidUser uuid.UUID) (int, error)
+	selectHistoryGamesFunc          func(ctx context.Context, uuidUser uuid.UUID) ([]gameEntity, error)
+	selectLeadersFunc               func(ctx context.Context, n int) ([]leader, error)
 }
 
 func (m *mockGameStorage) Close() {}
@@ -61,6 +64,18 @@ func (m *mockGameStorage) updateGames(ctx context.Context, game gameEntity) erro
 
 func (m *mockGameStorage) updateSecondPlayerInGames(ctx context.Context, game gameEntity) error {
 	return m.updateSecondPlayerInGamesFunc(ctx, game)
+}
+
+func (m *mockGameStorage) updateVersionInUser(ctx context.Context, uuidUser uuid.UUID) (int, error) {
+	return m.updateVersionInUserFunc(ctx, uuidUser)
+}
+
+func (m *mockGameStorage) selectHistoryGames(ctx context.Context, uuidUser uuid.UUID) ([]gameEntity, error) {
+	return m.selectHistoryGamesFunc(ctx, uuidUser)
+}
+
+func (m *mockGameStorage) selectLeaders(ctx context.Context, n int) ([]leader, error) {
+	return m.selectLeadersFunc(ctx, n)
 }
 
 func TestSaveNewGame(t *testing.T) {
@@ -904,6 +919,212 @@ func TestGetUser(t *testing.T) {
 			if tc.expectedErr == nil {
 				if user != tc.expectedUser {
 					t.Errorf("Wrong result: get %v, want %v", user, tc.expectedUser)
+				}
+			}
+		})
+	}
+}
+
+func TestUpdateVersion(t *testing.T) {
+	uuidUser := uuid.New()
+
+	testCases := []struct {
+		testName        string
+		setupMock       func(*mockGameStorage)
+		uuidUser        uuid.UUID
+		cancelCtx       bool
+		expectedVersion int
+		expectedErr     error
+	}{
+		{
+			testName: "OK",
+			setupMock: func(m *mockGameStorage) {
+				m.updateVersionInUserFunc = func(ctx context.Context, uuidUser uuid.UUID) (int, error) {
+					return 5, nil
+				}
+			},
+			uuidUser:        uuidUser,
+			expectedVersion: 5,
+			expectedErr:     nil,
+		},
+		{
+			testName: "Error updateVersionInUser",
+			setupMock: func(m *mockGameStorage) {
+				m.updateVersionInUserFunc = func(ctx context.Context, uuidUser uuid.UUID) (int, error) {
+					return 0, errors.New("some error")
+				}
+			},
+			uuidUser:        uuidUser,
+			expectedVersion: 0,
+			expectedErr:     errors.New("some error"),
+		},
+		{
+			testName: "ErrUserNotFound",
+			setupMock: func(m *mockGameStorage) {
+				m.updateVersionInUserFunc = func(ctx context.Context, uuidUser uuid.UUID) (int, error) {
+					return 0, domain.ErrUserNotFound
+				}
+			},
+			uuidUser:        uuidUser,
+			expectedVersion: 0,
+			expectedErr:     domain.ErrUserNotFound,
+		},
+		{
+			testName:  "ErrContextCanceled",
+			cancelCtx: true,
+			setupMock: func(m *mockGameStorage) {
+				m.updateVersionInUserFunc = func(ctx context.Context, uuidUser uuid.UUID) (int, error) {
+					return 0, nil
+				}
+			},
+			uuidUser:        uuidUser,
+			expectedVersion: 0,
+			expectedErr:     domain.ErrContextCanceled,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.testName, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			t.Parallel()
+
+			if tc.cancelCtx {
+				cancel()
+			} else {
+				defer cancel()
+			}
+
+			mock := &mockGameStorage{}
+			tc.setupMock(mock)
+
+			ur := &userRepository{
+				gs: mock,
+			}
+
+			version, err := ur.UpdateVersion(ctx, tc.uuidUser)
+
+			if tc.expectedErr == domain.ErrContextCanceled || tc.expectedErr == domain.ErrUserNotFound {
+				if !errors.Is(err, tc.expectedErr) {
+					t.Errorf("ur.UpdateVersion() get error %v, but want %v", err, tc.expectedErr)
+					return
+				}
+			} else if (err != nil) != (tc.expectedErr != nil) {
+				t.Errorf("ur.UpdateVersion() get error %v, but want %v", err, tc.expectedErr)
+				return
+			}
+
+			if version != tc.expectedVersion {
+				t.Errorf("ur.UpdateVersion() get version %v, but want %v", version, tc.expectedVersion)
+			}
+		})
+	}
+}
+
+func TestGetHistory(t *testing.T) {
+	uuidGame := uuid.New()
+	uuidUser := uuid.New()
+	updatedAt := time.Now()
+
+	testCases := []struct {
+		testName      string
+		setupMock     func(*mockGameStorage)
+		expectedGames []domain.Game
+		cancelCtx     bool
+		expectedErr   error
+	}{
+		{
+			testName: "OK",
+			setupMock: func(m *mockGameStorage) {
+				m.selectHistoryGamesFunc = func(ctx context.Context, uuidUser uuid.UUID) ([]gameEntity, error) {
+					return []gameEntity{
+						{
+							UUID:             uuidGame,
+							Board:            "0, 0, 0, 0, 0, 0, 0, 0, 0",
+							WithComputer:     false,
+							State:            domain.StateWaitUsers, // Можно заменить на статус завершенной игры, если он есть
+							UUIDPlayerFirst:  uuidUser,
+							UUIDPlayerSecond: nil,
+							UpdatedAt:        updatedAt,
+						},
+					}, nil
+				}
+			},
+			expectedGames: []domain.Game{
+				{
+					UUID: uuidGame,
+					Board: domain.Board{
+						{0, 0, 0},
+						{0, 0, 0},
+						{0, 0, 0},
+					},
+					WithComputer:     false,
+					State:            domain.StateWaitUsers,
+					UUIDPlayerFirst:  uuidUser,
+					UUIDPlayerSecond: nil,
+					UpdatedAt:        updatedAt,
+				},
+			},
+			expectedErr: nil,
+		},
+		{
+			testName: "Error select",
+			setupMock: func(m *mockGameStorage) {
+				m.selectHistoryGamesFunc = func(ctx context.Context, uuidUser uuid.UUID) ([]gameEntity, error) {
+					return []gameEntity{}, errors.New("some error")
+				}
+			},
+			expectedGames: []domain.Game{},
+			expectedErr:   errors.New("some error"),
+		},
+		{
+			testName:  "ErrContextCanceled",
+			cancelCtx: true,
+			setupMock: func(m *mockGameStorage) {
+				m.selectHistoryGamesFunc = func(ctx context.Context, uuidUser uuid.UUID) ([]gameEntity, error) {
+					// Не будет вызвано, так как контекст отменен
+					return []gameEntity{}, nil
+				}
+			},
+			expectedGames: []domain.Game{}, // Функция возвращает пустой слайс при canceled ctx
+			expectedErr:   domain.ErrContextCanceled,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.testName, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			t.Parallel()
+
+			if tc.cancelCtx {
+				cancel()
+			} else {
+				defer cancel()
+			}
+
+			mock := &mockGameStorage{}
+			tc.setupMock(mock)
+
+			gr := &gameRepository{
+				gs: mock,
+			}
+
+			games, err := gr.GetHistory(ctx, uuidUser)
+
+			if tc.expectedErr == domain.ErrContextCanceled {
+				if !errors.Is(err, tc.expectedErr) {
+					t.Errorf("gr.GetHistory() get error %v, but want %v", err, tc.expectedErr)
+					return
+				}
+			} else if (err != nil) != (tc.expectedErr != nil) {
+				t.Errorf("gr.GetHistory() get error %v, but want %v", err, tc.expectedErr)
+				return
+			}
+
+			if tc.expectedErr == nil {
+				for i := range games {
+					if games[i] != tc.expectedGames[i] {
+						t.Errorf("Wrong result: get %v, want %v", games, tc.expectedGames)
+					}
 				}
 			}
 		})

@@ -34,6 +34,7 @@ func (u *userService) Register(ctx context.Context, signUpRequest SignUpRequest)
 		UUID:         uuid.New(),
 		Login:        signUpRequest.Login,
 		PasswordHash: string(passwordHash),
+		TokenVersion: 1,
 		CreateAt:     time.Now(),
 	}
 
@@ -63,24 +64,24 @@ ErrContextCanceled
 ErrLoginOrPasswordIncorrect
 "repository: select user with %s: %w"
 */
-func (u *userService) LogIn(ctx context.Context, signUpRequest SignUpRequest) (uuid.UUID, error) {
+func (u *userService) LogIn(ctx context.Context, signUpRequest SignUpRequest) (User, error) {
 	if err := ctx.Err(); err != nil {
-		return uuid.UUID{}, ErrContextCanceled
+		return User{}, ErrContextCanceled
 	}
 
 	user, err := u.repo.Get(ctx, signUpRequest.Login, uuid.UUID{})
 	if err != nil {
 		if err == ErrUserNotFound {
-			return uuid.UUID{}, ErrLoginOrPasswordIncorrect
+			return User{}, ErrLoginOrPasswordIncorrect
 		}
-		return uuid.UUID{}, err
+		return User{}, err
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(signUpRequest.Password)); err != nil {
-		return uuid.UUID{}, ErrLoginOrPasswordIncorrect
+		return User{}, ErrLoginOrPasswordIncorrect
 	}
 
-	return user.UUID, nil
+	return user, nil
 }
 
 /*
@@ -103,4 +104,25 @@ func (u *userService) GetUserInfo(ctx context.Context, uuidUser uuid.UUID) (User
 
 	user.PasswordHash = ""
 	return user, nil
+}
+
+/*
+UpdateVersion - обновляет версию токена и возвращает значение токена
+Ошибки:
+ErrContextCanceled
+ErrUserNotFound
+"repository: update version in user %s: %w"
+*/
+func (u *userService) UpdateVersion(ctx context.Context, uuidUser uuid.UUID) (int, error) {
+	return u.repo.UpdateVersion(ctx, uuidUser)
+}
+
+/*
+GetLeaders - получение соотношение количества выигранных игр к поражениям и ничьим для каждого пользователя
+Ошибки:
+ErrContextCanceled
+"repository: select leaders %s: %w"
+*/
+func (u *userService) GetLeaders(ctx context.Context, n int) ([]Leader, error) {
+	return u.repo.GetLeaders(ctx, n)
 }
