@@ -1,8 +1,8 @@
 package datasource
 
 import (
+	"github.com/Anna767643/tic-tac-toe/internal/domain"
 	"reflect"
-	"src/internal/domain"
 	"testing"
 )
 

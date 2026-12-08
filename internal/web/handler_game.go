@@ -4,9 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/Anna767643/tic-tac-toe/internal/domain"
 	"log"
 	"net/http"
-	"src/internal/domain"
 
 	uuid "github.com/google/uuid"
 )

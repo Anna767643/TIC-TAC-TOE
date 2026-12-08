@@ -1,4 +1,4 @@
-module src
+module github.com/Anna767643/tic-tac-toe
 
 go 1.26.0
 

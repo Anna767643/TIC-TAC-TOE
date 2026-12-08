@@ -3,10 +3,10 @@ package web
 import (
 	"bytes"
 	"errors"
+	"github.com/Anna767643/tic-tac-toe/internal/auth"
+	"github.com/Anna767643/tic-tac-toe/internal/domain"
 	"net/http"
 	"net/http/httptest"
-	"src/internal/auth"
-	"src/internal/domain"
 	"testing"
 
 	"github.com/google/uuid"

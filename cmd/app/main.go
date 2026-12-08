@@ -1,7 +1,7 @@
 package main
 
 import (
-	"src/internal/di"
+	"github.com/Anna767643/tic-tac-toe/internal/di"
 
 	"go.uber.org/fx"
 )

@@ -2,11 +2,11 @@ package di
 
 import (
 	"context"
+	"github.com/Anna767643/tic-tac-toe/internal/config"
+	"github.com/Anna767643/tic-tac-toe/internal/datasource"
+	"github.com/Anna767643/tic-tac-toe/internal/web"
 	"log"
 	"net/http"
-	"src/internal/config"
-	"src/internal/datasource"
-	"src/internal/web"
 	"time"
 
 	"go.uber.org/fx"

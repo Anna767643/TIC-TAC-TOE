@@ -3,7 +3,7 @@ package datasource
 import (
 	"context"
 	"errors"
-	"src/internal/domain"
+	"github.com/Anna767643/tic-tac-toe/internal/domain"
 	"testing"
 	"time"
 

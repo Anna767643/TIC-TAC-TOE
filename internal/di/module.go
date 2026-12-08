@@ -1,11 +1,11 @@
 package di
 
 import (
-	"src/internal/auth"
-	"src/internal/config"
-	"src/internal/datasource"
-	"src/internal/domain"
-	"src/internal/web"
+	"github.com/Anna767643/tic-tac-toe/internal/auth"
+	"github.com/Anna767643/tic-tac-toe/internal/config"
+	"github.com/Anna767643/tic-tac-toe/internal/datasource"
+	"github.com/Anna767643/tic-tac-toe/internal/domain"
+	"github.com/Anna767643/tic-tac-toe/internal/web"
 
 	"go.uber.org/fx"
 )

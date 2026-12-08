@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"src/internal/config"
-	"src/internal/domain"
+	"github.com/Anna767643/tic-tac-toe/internal/config"
+	"github.com/Anna767643/tic-tac-toe/internal/domain"
 
 	"github.com/google/uuid"
 )

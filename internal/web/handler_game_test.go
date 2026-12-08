@@ -5,9 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/Anna767643/tic-tac-toe/internal/domain"
 	"net/http"
 	"net/http/httptest"
-	"src/internal/domain"
 	"testing"
 	"time"
 

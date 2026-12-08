@@ -2,7 +2,7 @@ package auth
 
 import (
 	"context"
-	"src/internal/domain"
+	"github.com/Anna767643/tic-tac-toe/internal/domain"
 )
 
 // AuthService - сервис авторизации

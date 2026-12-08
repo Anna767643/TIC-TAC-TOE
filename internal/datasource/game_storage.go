@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"src/internal/domain"
+	"github.com/Anna767643/tic-tac-toe/internal/domain"
 	"time"
 
 	uuid "github.com/google/uuid"

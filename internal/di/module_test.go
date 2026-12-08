@@ -1,7 +1,7 @@
 package di_test
 
 import (
-	"src/internal/di"
+	"github.com/Anna767643/tic-tac-toe/internal/di"
 	"testing"
 
 	"go.uber.org/fx"

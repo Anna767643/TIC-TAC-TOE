@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"src/internal/domain"
+	"github.com/Anna767643/tic-tac-toe/internal/domain"
 
 	"github.com/google/uuid"
 )

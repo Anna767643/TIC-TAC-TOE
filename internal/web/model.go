@@ -1,6 +1,6 @@
 package web
 
-import "src/internal/domain"
+import "github.com/Anna767643/tic-tac-toe/internal/domain"
 
 // BoardDTO - поле в JSON: массив 3×3 целых чисел (0 пусто, 1 X, 2 O).
 type boardDTO [3][3]int

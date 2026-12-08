@@ -2,9 +2,9 @@ package web
 
 import (
 	"context"
+	"github.com/Anna767643/tic-tac-toe/internal/auth"
 	"log"
 	"net/http"
-	"src/internal/auth"
 	"strings"
 )
 

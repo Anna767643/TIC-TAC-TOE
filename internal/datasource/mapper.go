@@ -1,7 +1,7 @@
 package datasource
 
 import (
-	"src/internal/domain"
+	"github.com/Anna767643/tic-tac-toe/internal/domain"
 	"strconv"
 	"strings"
 )

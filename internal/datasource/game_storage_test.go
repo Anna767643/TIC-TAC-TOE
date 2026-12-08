@@ -5,7 +5,7 @@ import (
 	"crypto/rand"
 	"strings"
 
-	"src/internal/domain"
+	"github.com/Anna767643/tic-tac-toe/internal/domain"
 	"testing"
 	"time"
 

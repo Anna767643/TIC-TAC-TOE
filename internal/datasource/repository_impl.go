@@ -3,7 +3,7 @@ package datasource
 import (
 	"context"
 	"fmt"
-	"src/internal/domain"
+	"github.com/Anna767643/tic-tac-toe/internal/domain"
 
 	uuid "github.com/google/uuid"
 )
