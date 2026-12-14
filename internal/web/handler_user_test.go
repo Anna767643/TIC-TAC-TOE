@@ -5,12 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/Anna767643/tic-tac-toe/internal/auth"
-	"github.com/Anna767643/tic-tac-toe/internal/domain"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"github.com/Anna767643/tic-tac-toe/internal/auth"
+	"github.com/Anna767643/tic-tac-toe/internal/domain"
 
 	"github.com/google/uuid"
 )
@@ -185,19 +186,24 @@ func TestHandleUsersCreate(t *testing.T) {
 }
 
 func TestHandleSessionCreate(t *testing.T) {
+	type usersCreateRequest struct {
+		Login    string `json:"login"`
+		Password string `json:"password"`
+	}
 
 	testCases := []struct {
 		name           string
-		login          string
-		password       string
+		requestBody    interface{}
 		setupMocks     func(*mockUserService, *mockAuthService)
 		expectedCode   int
 		expectedInBody string
 	}{
 		{
-			name:     "OK",
-			login:    "anna",
-			password: "12345",
+			name: "OK",
+			requestBody: usersCreateRequest{
+				Login:    "anna",
+				Password: "12345",
+			},
 			setupMocks: func(us *mockUserService, as *mockAuthService) {
 				as.LogInFunc = func(ctx context.Context, jwtRequest auth.JwtRequest) (auth.JwtResponse, error) {
 					return auth.JwtResponse{
@@ -211,9 +217,11 @@ func TestHandleSessionCreate(t *testing.T) {
 			expectedInBody: `"access_token"`,
 		},
 		{
-			name:     "Wrong password",
-			login:    "anna",
-			password: "1245",
+			name: "Wrong password",
+			requestBody: usersCreateRequest{
+				Login:    "anna",
+				Password: "1234",
+			},
 			setupMocks: func(us *mockUserService, as *mockAuthService) {
 				as.LogInFunc = func(ctx context.Context, jwtRequest auth.JwtRequest) (auth.JwtResponse, error) {
 					return auth.JwtResponse{}, domain.ErrLoginOrPasswordIncorrect
@@ -223,17 +231,21 @@ func TestHandleSessionCreate(t *testing.T) {
 			expectedInBody: `"the login or password is incorrect"`,
 		},
 		{
-			name:           "Empty auth",
-			login:          "",
-			password:       "",
+			name: "Empty auth",
+			requestBody: usersCreateRequest{
+				Login:    "",
+				Password: "",
+			},
 			setupMocks:     func(us *mockUserService, as *mockAuthService) {},
 			expectedCode:   http.StatusBadRequest,
-			expectedInBody: `"need authorization"`,
+			expectedInBody: `"wrong body, login or password not be empty"`,
 		},
 		{
-			name:     "Internal Server Error",
-			login:    "anna",
-			password: "12345",
+			name: "Internal Server Error",
+			requestBody: usersCreateRequest{
+				Login:    "anna",
+				Password: "1234",
+			},
 			setupMocks: func(us *mockUserService, as *mockAuthService) {
 				as.LogInFunc = func(ctx context.Context, jwtRequest auth.JwtRequest) (auth.JwtResponse, error) {
 					return auth.JwtResponse{}, domain.ErrContextCanceled
@@ -257,10 +269,13 @@ func TestHandleSessionCreate(t *testing.T) {
 				authService: mockAS,
 			}
 
-			req := httptest.NewRequest(http.MethodPost, "/auth", nil)
-			if tc.login != "" || tc.password != "" {
-				req.SetBasicAuth(tc.login, tc.password)
+			var bodyBytes []byte
+			if tc.requestBody != nil {
+				bodyBytes, _ = json.Marshal(tc.requestBody)
 			}
+
+			req := httptest.NewRequest(http.MethodPost, "/auth", bytes.NewReader(bodyBytes))
+			req.Header.Set("Content-Type", "application/json")
 
 			rec := httptest.NewRecorder()
 

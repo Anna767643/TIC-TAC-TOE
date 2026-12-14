@@ -13,6 +13,12 @@ gcov_report:
 	go tool cover -html coverage.txt -o index.html
 	open index.html
 
+api_up:
+	docker-compose up -d
+
+api_down:
+	docker-compose down
+
 fmt:
 #	Формотирование
 	gofmt -l . 

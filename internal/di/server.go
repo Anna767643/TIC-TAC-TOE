@@ -2,12 +2,14 @@ package di
 
 import (
 	"context"
-	"github.com/Anna767643/tic-tac-toe/internal/config"
-	"github.com/Anna767643/tic-tac-toe/internal/datasource"
-	"github.com/Anna767643/tic-tac-toe/internal/web"
 	"log"
 	"net/http"
 	"time"
+
+	"github.com/Anna767643/tic-tac-toe/internal/config"
+	"github.com/Anna767643/tic-tac-toe/internal/datasource"
+	"github.com/Anna767643/tic-tac-toe/internal/web"
+	"github.com/rs/cors"
 
 	"go.uber.org/fx"
 )
@@ -21,9 +23,19 @@ func newMux(handlerGame *web.GameHandler, handlerUser *web.UserHandler, auth *we
 
 // newServer - задает данные сервера
 func newServer(cfg *config.Config, mux *http.ServeMux) *http.Server {
+	// Настройка CORS
+	corsMiddleware := cors.New(cors.Options{
+		AllowedOrigins:   []string{"http://localhost:8080"}, // Порт Swagger UI
+		AllowedMethods:   []string{"GET", "POST", "PATCH", "OPTIONS"},
+		AllowedHeaders:   []string{"Accept", "Content-Type", "Authorization"},
+		AllowCredentials: true,
+	})
+
+	handler := corsMiddleware.Handler(mux)
+
 	return &http.Server{
 		Addr:         cfg.Addr,
-		Handler:      mux,
+		Handler:      handler,
 		ReadTimeout:  5 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  120 * time.Second,

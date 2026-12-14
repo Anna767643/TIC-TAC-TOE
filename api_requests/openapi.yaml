@@ -1,0 +1,90 @@
+openapi: 3.0.3
+info:
+  title: TIC-TAC-TOE
+  description: |
+    **API** для игры **TIC-TAC-TOE**
+  version: 1.0.0
+  license:
+    name: MIT
+servers:
+  - url: http://localhost:8081
+paths:
+  /users:
+    post:
+      security: []
+      summary: Регистрация новых пользователей
+      tags: [users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/createUser'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+
+        '400': 
+          $ref: '#/components/responses/BadRequestError'
+        '409': 
+          $ref: '#/components/responses/ConflictError'
+        '500': 
+          $ref: '#/components/responses/InternalServerError'
+
+  /auth:
+      post:
+        tags: ["Статьи"]
+        summary: Создать новую статью   
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    createUser:
+      type: object
+      required: [login, password]
+      properties:
+        login: { type: string }   
+        password: { type: string}
+    User:
+      type: object
+      required: [id, uuid, login, createAt]
+      properties:
+        id: { type: integer }
+        uuid: { type: string}
+        login: { type: string }   
+        createAt: { type: string, format: date-time }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string}
+
+  responses:
+    BadRequestError:
+      description: Bad Request
+      content:
+        application/json: 
+          schema:
+            $ref: '#/components/schemas/Error'
+    ConflictError:
+      description: Conflict
+      content:
+        application/json: 
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalServerError:
+      description: Internal Server Error
+      content:
+        application/json: 
+          schema:
+            $ref: '#/components/schemas/Error'
+               

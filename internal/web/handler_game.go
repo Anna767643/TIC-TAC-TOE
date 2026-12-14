@@ -23,8 +23,6 @@ func NewGameHandler(gameService domain.GameService) *GameHandler {
 	}
 }
 
-// ----------------!!!!!!!!!!!!------------------------------Подумать как удобно сделать,
-// ведь зависимость теперь от GameHandler странная, потому что в равной степени еще зависит от UserAuthenticator и UserHandler
 // Register - регистрирует маршруты
 func (h *GameHandler) Register(mux *http.ServeMux, auth *UserAuthenticator, u *UserHandler) {
 	mux.HandleFunc("POST /users", u.handleUsersCreate)
@@ -149,7 +147,7 @@ func (h *GameHandler) handleGetGames(w http.ResponseWriter, r *http.Request) {
 
 /*
 handleJoinUser - присоединение пользователя к игре
-Method POST /games/{uuid}/users
+Method PATCH /games/{uuid}/users
 
 Ответ:
 Успешно
@@ -198,7 +196,7 @@ func (h *GameHandler) handleJoinUser(w http.ResponseWriter, r *http.Request) {
 /*
 handlePatchCurrentGame - обновление текущей игры
 с учетом игры с пользователем или с компьютером
-Method PATCH /games/{uuid}
+Method POST /games/{uuid}
 JSON в теле запроса:
 
 	{

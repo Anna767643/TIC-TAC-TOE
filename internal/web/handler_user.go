@@ -99,15 +99,16 @@ JSON, описание ошибки
 */
 func (u *UserHandler) handleSessionCreate(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	login, password, ok := r.BasicAuth()
-	if !ok {
-		writeError(w, http.StatusBadRequest, "need authorization")
+	var jwtRequest auth.JwtRequest
+
+	if err := json.NewDecoder(r.Body).Decode(&jwtRequest); err != nil {
+		writeError(w, http.StatusBadRequest, "wrong body, need login and password in json, error: "+err.Error())
 		return
 	}
 
-	jwtRequest := auth.JwtRequest{
-		Login:    login,
-		Password: password,
+	if jwtRequest.Login == "" || jwtRequest.Password == "" {
+		writeError(w, http.StatusBadRequest, "wrong body, login or password not be empty")
+		return
 	}
 
 	jwtResponse, err := u.authService.LogIn(ctx, jwtRequest)
