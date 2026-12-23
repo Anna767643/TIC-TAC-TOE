@@ -19,7 +19,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/createUser'
+              $ref: '#/components/schemas/Credentials'
       responses:
         '201':
           description: Created
@@ -27,18 +27,278 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/User'
-
         '400': 
           $ref: '#/components/responses/BadRequestError'
         '409': 
           $ref: '#/components/responses/ConflictError'
         '500': 
           $ref: '#/components/responses/InternalServerError'
+    get:
+      security:
+      - BearerAuth: [] 
+      summary: Получение информации о пользователе по access token
+      tags: [users]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: 
+                $ref: '#/components/schemas/User'
+                  
+        '400': 
+          $ref: '#/components/responses/BadRequestError'
+        '404': 
+          $ref: '#/components/responses/NotFoundError'
+        '500': 
+          $ref: '#/components/responses/InternalServerError' 
 
   /auth:
       post:
-        tags: ["Статьи"]
-        summary: Создать новую статью   
+        security: []
+        summary: Авторизация существующих пользователей
+        tags: [users]
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Credentials'
+        responses:
+          '200':
+            description: OK
+            content:
+              application/json:
+                schema:
+                  $ref: '#/components/schemas/Tokens'
+          '400': 
+            $ref: '#/components/responses/BadRequestError'
+          '401': 
+            $ref: '#/components/responses/UnauthorizedError'
+          '500': 
+            $ref: '#/components/responses/InternalServerError' 
+
+  /auth/refresh:
+      post:
+        security: 
+        - BearerAuth: [] 
+        summary: Обновление refresh токена
+        tags: [users]
+        responses:
+          '200':
+            description: OK
+            content:
+              application/json:
+                schema:
+                  $ref: '#/components/schemas/Tokens'
+          '401': 
+            $ref: '#/components/responses/UnauthorizedError'
+          '500': 
+            $ref: '#/components/responses/InternalServerError' 
+  /auth/access:
+      post:
+        security: 
+        - BearerAuth: [] 
+        summary: Обновление access токена
+        tags: [users]
+        responses:
+          '200':
+            description: OK
+            content:
+              application/json:
+                schema:
+                  $ref: '#/components/schemas/Tokens'
+          '401': 
+            $ref: '#/components/responses/UnauthorizedError'
+          '500': 
+            $ref: '#/components/responses/InternalServerError' 
+  /users/{uuid}:
+      get:
+        security: 
+        - BearerAuth: [] 
+        summary: Получение информации о пользователе по UUID
+        tags: [users]
+        parameters:
+        - name: user uuid 
+          in: path
+          required: true
+          schema:
+            type: string
+            example: "e33ac5c1-34fa-4348-8d55-4afa7e45c3bf"
+        responses:
+          '200':
+            description: OK
+            content:
+              application/json:
+                schema: 
+                  $ref: '#/components/schemas/User'
+                  
+          '400': 
+            $ref: '#/components/responses/BadRequestError'
+          '404': 
+            $ref: '#/components/responses/NotFoundError'
+          '500': 
+            $ref: '#/components/responses/InternalServerError' 
+  
+  /users/leaders:
+      get:
+        security:
+        - BearerAuth: [] 
+        summary: Получение списка лидеров
+        tags: [users]
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Count'
+        responses:
+          '200':
+            description: OK
+            content:
+              application/json:
+                schema: 
+                  $ref: '#/components/schemas/Leaders'
+                    
+          '400': 
+            $ref: '#/components/responses/BadRequestError'
+          '500': 
+            $ref: '#/components/responses/InternalServerError' 
+    
+  /games:
+      post:
+        security: 
+        - BearerAuth: [] 
+        summary: Создание новой игры с пользователем или компьютером
+        tags: [games]
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WithComputer'
+        responses:
+          '201':
+            description: Created
+            content:
+              application/json:
+                schema: 
+                  $ref: '#/components/schemas/Game'
+                  
+          '400': 
+            $ref: '#/components/responses/BadRequestError'
+          '500': 
+            $ref: '#/components/responses/InternalServerError' 
+      get:
+        security: 
+        - BearerAuth: [] 
+        summary: Получение информации об играх авторизованного пользователя
+        tags: [games]
+        parameters:
+        - name: gameState
+          in: query
+          description: gameState=waitUsers - получение информации о доступных текущих играх для присоединения пользователя, gameState=finished - получение информации о завершенных играх
+          example: waitUsers, finished
+          schema:
+            type: string
+        responses:
+          '200':
+            description: OK
+            content:
+              application/json:
+                schema: 
+                  $ref: '#/components/schemas/Games'
+                  
+          '400': 
+            $ref: '#/components/responses/BadRequestError'
+          '500': 
+            $ref: '#/components/responses/InternalServerError' 
+
+  /games/{uuid}/users:
+      patch:
+        security: 
+        - BearerAuth: [] 
+        summary: Присоединение к игре
+        tags: [games]
+        parameters:
+        - name: game uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            example: "e33ac5c1-34fa-4348-8d55-4afa7e45c3bf"
+        responses:
+          '200':
+            description: OK
+            content:
+              application/json:
+                schema: 
+                  $ref: '#/components/schemas/Game'
+                  
+          '400': 
+            $ref: '#/components/responses/BadRequestError'
+          '404': 
+            $ref: '#/components/responses/NotFoundError'
+          '409': 
+            $ref: '#/components/responses/ConflictError'            
+          '500': 
+            $ref: '#/components/responses/InternalServerError' 
+
+  /games/{uuid}:
+      post:
+        security: 
+        - BearerAuth: [] 
+        summary: Обновление текущей игры
+        tags: [games]
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoardRequest'
+        responses:
+          '200':
+            description: OK
+            content:
+              application/json:
+                schema: 
+                  $ref: '#/components/schemas/Game'
+                  
+          '400': 
+            $ref: '#/components/responses/BadRequestError'
+          '404': 
+            $ref: '#/components/responses/NotFoundError'
+          '409': 
+            $ref: '#/components/responses/ConflictError'            
+          '500': 
+            $ref: '#/components/responses/InternalServerError'             
+
+      get:
+        security: 
+        - BearerAuth: [] 
+        summary: Получение информации о текущей игре
+        tags: [games]
+        parameters:
+        - name: game uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            example: "e33ac5c1-34fa-4348-8d55-4afa7e45c3bf"
+        responses:
+          '200':
+            description: OK
+            content:
+              application/json:
+                schema: 
+                  $ref: '#/components/schemas/Games'
+                  
+          '400': 
+            $ref: '#/components/responses/BadRequestError'
+          '404': 
+            $ref: '#/components/responses/NotFoundError'
+          '500': 
+            $ref: '#/components/responses/InternalServerError' 
 
 components:
   securitySchemes:
@@ -47,26 +307,147 @@ components:
       scheme: bearer
       bearerFormat: JWT
 
-  schemas:
-    createUser:
+  schemas:      
+    Credentials:
       type: object
       required: [login, password]
       properties:
-        login: { type: string }   
-        password: { type: string}
+        login: 
+          type: string 
+          example: "ivan"    
+        password: 
+          type: string
+          example: "12345"
     User:
       type: object
+      description: User information
       required: [id, uuid, login, createAt]
       properties:
-        id: { type: integer }
-        uuid: { type: string}
-        login: { type: string }   
-        createAt: { type: string, format: date-time }
+        id: 
+          type: integer
+          example: 1 
+        uuid: 
+          type: string
+          example: "82aca9f-e260-40fc-bfdf-654725db84cd"
+        login: 
+          type: string
+          example: "ivan"   
+        createAt: 
+          type: string
+          format: date-time
+          example: "2026-10-28T15:12:24Z"
+    Leaders:
+      type: array
+      description: leaders
+      items: 
+        $ref: '#/components/schemas/Leader' 
+    Leader:
+      type: object
+      description: User information
+      required: [uuid, login, ratio]
+      properties:
+        uuid: 
+          type: string
+          example: "82aca9f-e260-40fc-bfdf-654725db84cd"
+        login: 
+          type: string
+          example: "ivan"   
+        ratio: 
+          type: float
+          example: 1.3
+    Tokens:
+      type: object
+      required: [type, accessToken, refreshToken]
+      properties:
+        type: 
+          type: string
+          example: "Bearer"
+        accessToken: 
+          type: string
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiIwMjc5Yzc4ZS1iMzAwLTQ1YzgtYmQ1Zi1lODgwY2QwNTIyYzYiLCJ0b2tlblZlcnNpb24iOjksImV4cCI6MTc5NTc1NDQ1NywiaWF0IjoxNzk1NzUzNTU3fQ.mb6tTklpkZTmjpq4rCbkaEsKf3N1jOflIbZgklxPbG8"
+        refreshToken: 
+          type: string
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiIwMjc5Yzc4ZS1iMzAwLTQ1YzgtYmQ1Zi1lODgwY2QwNTIyYzYiLCJ0b2tlblZlcnNpb24iOjksImV4cCI6MTc5NjM1ODM1NywiaWF0IjoxNzk1NzUzNTU3fQ.I4_-pwf94qfC02hJyVwdJF3PxMH0Ss9l-KncrpxG1sY"  
+    Games:
+      type: array
+      description: games
+      items: 
+        $ref: '#/components/schemas/Game' 
+    Game:
+      type: object
+      required: [id, uuid, board, with_computer, state, next_player, winner, uuid_player_first, uuid_player_second, update_at]
+      properties:
+        id: 
+          type: integer
+          example: 1 
+        uuid: 
+          type: string
+          example: "82aca9f-e260-40fc-bfdf-654725db84cd" 
+        board: 
+          $ref: '#/components/schemas/Board'
+        with_computer: 
+          type: boolean
+          example: false
+        state: 
+          type: string
+          enum: [wait users, next move, draw, win] 
+        next_player: 
+          type: string
+          nullable: true
+          example: "182aca9f-e260-40fc-bfdf-654725db84cd"
+        winner: 
+          type: string
+          nullable: true
+          example: "182aca9f-e260-40fc-bfdf-654725db84cd"    
+        uuid_player_first: 
+          type: string
+          example: "82aca9f-e260-40fc-bfdf-654725db84cd" 
+        uuid_player_second: 
+          type: string
+          nullable: true
+          example: "182aca9f-e260-40fc-bfdf-654725db84cd" 
+        update_at: 
+          type: string
+          format: date-time
+          example: "2026-10-28T15:12:24Z" 
+    Board:
+      type: array
+      description: Play board
+      items:
+        type: array
+        items:
+          type: integer       
+          example: 0
+      example: 
+        - [0, 0, 0]
+        - [0, 0, 0]
+        - [0, 0, 0]
+    BoardRequest:
+      type: object
+      description: Play board
+      required: [board]
+      properties:
+        board:
+          $ref: '#/components/schemas/Board'
+    WithComputer:
+      type: object
+      required: [with_computer]
+      properties:
+        with_computer: 
+          type: boolean   
+    Count:
+      type: object
+      required: [count]
+      properties:
+        count: 
+          type: integer
+          example: 1 
     Error:
       type: object
       required: [error]
       properties:
-        error: { type: string}
+        error: 
+          type: string  
 
   responses:
     BadRequestError:
@@ -83,6 +464,18 @@ components:
             $ref: '#/components/schemas/Error'
     InternalServerError:
       description: Internal Server Error
+      content:
+        application/json: 
+          schema:
+            $ref: '#/components/schemas/Error'
+    UnauthorizedError:
+      description: Unauthorized
+      content:
+        application/json: 
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFoundError:
+      description: Not Found
       content:
         application/json: 
           schema:
